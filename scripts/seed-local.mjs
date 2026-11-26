@@ -21,6 +21,7 @@ for (const company of ['alpha', 'beta']) {
     }
     const ref = db.doc(`tenants/${company}/members/${user.uid}`)
     if (!(await ref.get()).exists) await ref.set({ uid: user.uid, companyId: company, role, label: email, status: 'active' })
+    await ref.set({ label: email }, { merge: true })
     // Legacy supervisor fixtures remain for regression tests, outside the initial MVP spaces.
     if (role !== 'Supervisor') console.log(`${company} ${role}: ${email} / clave efímera: ${password}`)
   }
