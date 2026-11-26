@@ -1,0 +1,172 @@
+# Contrato de tarea: SRS para revisión de Gerencia
+
+**Fecha:** 24 de noviembre de 2026  
+**Rama:** `feature/srs-gerencia-2026`  
+**Alcance:** documentación. No se implementa código ni se procesan datos laborales reales.
+
+## Resultado esperado
+
+Entregar una versión del SRS que Gerencia pueda revisar sin contar aún con un contrato individual del piloto. La versión original permanece como antecedente; la versión revisada es el documento de circulación.
+
+## Criterios de aceptación
+
+1. Expresa los objetivos, usuarios, flujos y alcance de MVP 1 y MVP 2.
+2. Permite importar contratos y otrosíes, extraer y validar sus cláusulas, y configurar horarios, conceptos y reglas por empresa sin presumir que un PDF valida jurídicamente una cláusula.
+3. Conserva la modalidad deseada de acumulación de extras como decisión pendiente de concepto específico del abogado; distingue causación, aprobación, exigibilidad y pago.
+4. Especifica monitoreo de presencia durante bloques laborales mediante celulares personales por defecto y corporativos opcionales, con información previa, privacidad, excepciones y límite probatorio.
+5. Hace revisables todas las novedades sin imponer revisión manual diaria de jornadas normales a GH o Gerencia.
+6. Incluye proyección gerencial de costos por proyecto y separa estimación de pagos efectivamente conciliados.
+7. Corrige contradicciones y errores matemáticos evidentes del borrador, e identifica decisiones concretas pendientes de Gerencia y asesoría jurídica.
+8. Contiene criterios de aceptación verificables y fuentes primarias para las reglas legales usadas.
+
+## Verificación
+
+- Revisar que todas las secciones y anexos requeridos existan y estén enlazados.
+- Comparar decisiones confirmadas por el usuario con la versión revisada.
+- Verificar que no se haya modificado el Excel ni los documentos de origen.
+
+Las pruebas TDD del protocolo aplican a funciones de producción; esta tarea solo cambia documentación.
+
+---
+
+# Ampliación del contrato: dirección UX antes de elegir stack
+
+**Fecha:** 26 de noviembre de 2026  
+**Rama:** `feature/srs-gerencia-2026`  
+**Alcance:** investigación y diseño documental. No se implementa interfaz ni se elige stack.
+
+## Resultado esperado
+
+Crear `02-DOCS/wiki/DISENO-UX-RECOMENDADO.md` con una dirección de producto
+propia para el SaaS, construida a partir de los patrones mejor sustentados del
+laboratorio competitivo y de los flujos aprobables de `02-DOCS/wiki/SPEC.md`.
+
+## Criterios de aceptación
+
+1. Recomienda una combinación concreta y justificada; no cambia únicamente colores ni copia una marca completa.
+2. Relaciona cada patrón adoptado con una necesidad del SRS para Gerencia.
+3. Evalúa los diez proveedores e identifica qué adoptar, adaptar o descartar.
+4. Define arquitectura de información por rol, superficies web/móvil/kiosco y pantallas prioritarias.
+5. Define principios visuales, componentes, estados, recorridos críticos y criterios responsivos sin imponer tecnología.
+6. Distingue evidencia observada, combinación propuesta e inferencia propia.
+7. Conserva como pendientes las decisiones de stack, arquitectura, persistencia e integraciones.
+8. Actualiza la wiki para que el documento quede enlazado como decisión viva.
+
+## Verificación
+
+- Contrastar la propuesta con `02-DOCS/wiki/SPEC.md` y el laboratorio competitivo.
+- Comprobar enlaces y referencias locales.
+- Confirmar que no se añadieron archivos de producción ni una selección de stack.
+
+Las pruebas TDD no aplican porque el resultado de esta ampliación es exclusivamente documental.
+
+---
+
+# Ampliación del contrato: respuestas J1–J8 y decisión de Gerencia
+
+**Fecha:** 26 de noviembre de 2026  
+**Rama:** `feature/srs-gerencia-2026`  
+**Alcance:** reconciliar respuestas de otra IA con decisiones expresas del dueño del producto; documentación únicamente.
+
+## Criterios de aceptación
+
+1. Mantener la opción empresarial de pagar extras al terminar el contrato, separada de la fecha máxima legal y con saldo/alerta de vencimiento visibles.
+2. Corregir en el SRS teléfonos personales por defecto, equipo corporativo opcional, revisión de incapacidad por GH y eliminación de la ventana de 48 horas.
+3. Registrar las decisiones J1–J8 y las afirmaciones no sustentadas de la respuesta de otra IA sin alterar el archivo fuente.
+4. Mantener detenido el desarrollo hasta nueva decisión expresa sobre las alertas pendientes.
+
+**Verificación:** comparar cambios con el mensaje del usuario, revisar enlaces locales y ausencia de código de producción. TDD no aplica a documentación.
+
+---
+
+# Ampliación del contrato: arquitectura Firebase del piloto
+
+**Fecha:** 26 de noviembre de 2026  
+**Rama:** `feature/srs-gerencia-2026`  
+**Alcance:** documentación de arquitectura; no crear todavía recursos de nube ni escribir código de producción.
+
+## Resultado esperado
+
+Crear `02-DOCS/wiki/ARCHITECTURE.md` a partir del SPEC, el SRS revisado, el diseño UX y las decisiones expresas del dueño del producto. Debe permitir construir una aplicación funcional para Gerencia y GH con un caso piloto real cargado fuera de Git, sin inventar contratos ni dictámenes.
+
+## Criterios de aceptación
+
+1. Define componentes Firebase, cliente móvil Android/iOS, web, aislamiento multiempresa, permisos y ambientes.
+2. Modela la secuencia contextual de botones, confirmación de acciones anómalas, modo sin conexión y correcciones sin sobrescribir hechos.
+3. Activa ubicación solo en bloques de trabajo; la pausa de almuerzo y la salida final detienen la captura. Explica límites de teléfonos personales y consumo de servidor.
+4. Especifica vistas simples de horas/extras/costos para Gerencia y GH con fuente y estado de cada cifra.
+5. Separa valores importados, hallazgos del análisis técnico, reglas legales y decisiones pendientes; identifica contradicciones concretas con el concepto jurídico adjunto.
+6. Actualiza los enlaces y decisiones vigentes de la wiki y del documento UX.
+7. Registra el método `clonacion_os` pedido para la futura implementación y su verificación pendiente.
+
+## Verificación
+
+- Revisar rutas y enlaces locales, referencias técnicas y jurídicas, y coherencia con lo confirmado por el usuario.
+- Comprobar que no se creó una app ni un proyecto Firebase por presentar la arquitectura.
+
+Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo cambia documentación.
+
+---
+
+# Ampliación del contrato: cierre de alertas jurídicas previo al desarrollo
+
+**Fecha:** 26 de noviembre de 2026  
+**Rama:** `feature/srs-gerencia-2026`  
+**Alcance:** identificar y documentar las discrepancias; no desarrollar, crear recursos Firebase ni presentar un dictamen como cerrado.
+
+## Criterios de aceptación
+
+1. Distinguir el conflicto del pago diferido frente al artículo 134 CST de las contradicciones internas del expediente.
+2. Registrar cada alerta, fuente primaria, hecho faltante y pregunta resoluble en `02-DOCS/wiki/CONSULTA-JURIDICA-BLOQUEANTE.md`.
+3. Entregar un encargo copiable para investigación con otra IA y exigir revisión jurídica del resultado.
+4. Marcar explícitamente detenida la implementación hasta el cierre documentado de todas las alertas.
+
+**Verificación:** cotejar la matriz con SPEC, SRS y anexos; comprobar enlaces locales y que solo haya cambios documentales. TDD no aplica porque no se escribe función de producción.
+
+---
+
+# Contrato de implementación: aplicación web PWA end-to-end
+
+**Fecha:** 26 de noviembre de 2026  
+**Rama base:** `feature/srs-gerencia-2026`  
+**Entrega:** aplicación web instalable en iOS/Android y usable desde escritorio, desarrollada por cortes verticales verificables.
+
+## Decisiones cerradas
+
+1. Una sola aplicación React + TypeScript, responsiva y PWA; no se mantiene un cliente Flutter separado.
+2. La aplicación se instala desde el navegador mediante manifiesto y service worker. La ubicación periódica solo se declara verificable mientras la plataforma web pueda observarla.
+3. Firebase Emulator Suite es el entorno inicial. No se despliega ni se crean recursos productivos sin una autorización posterior.
+4. Los datos y documentos reales de clientes viven exclusivamente en bases y almacenamiento interno; nunca en Git, fixtures, logs ni prompts de agentes.
+5. La empresa configura pago de extras quincenal o al finalizar el contrato. El producto conserva causación, vencimiento, pagos y saldo sin bloquear el desarrollo.
+6. Nombre, logo, colores, textos y políticas son configuración de marca blanca administrable dentro de la aplicación.
+7. El desarrollo queda habilitado. Las revisiones jurídicas pendientes se representan como estados y advertencias específicas, no como un bloqueo general del producto.
+
+## Cortes de entrega
+
+1. Línea base Git segura, monorepo, calidad y ejecución local.
+2. Design system, PWA instalable y configuración de marca blanca.
+3. Multiempresa, autenticación, invitaciones, roles y aislamiento.
+4. Personas, contratos, horarios, sedes y proyectos.
+5. Libro de eventos, cuatro marcaciones, modo offline y evidencia de ubicación.
+6. Anomalías, correcciones, bandejas de Supervisor/GH/Gerencia y auditoría.
+7. Motor temporal y económico versionado, extras, modalidades de pago y saldos.
+8. Importación protegida, costos por proyecto, reportes y borrador de liquidación.
+9. Accesibilidad, seguridad, rendimiento, exportación, respaldo y recorridos E2E.
+
+## Interfaces públicas de prueba
+
+- **PWA/UI:** recorridos observables de Empleado, Supervisor, GH, Gerencia y Super Admin mediante navegador.
+- **Dominio:** comandos y resultados puros para jornadas, intervalos, anomalías, obligaciones y pagos.
+- **Seguridad:** reglas Firebase verificadas contra accesos entre empresas y roles.
+- **Sistema:** `npm run test:factory` ejecuta formato, lint, tipos, unitarias, reglas, build y smoke/E2E definidos para el corte.
+
+## Criterios de aceptación globales
+
+1. La aplicación funciona sin Docker y se ejecuta desde este repositorio.
+2. Es instalable como PWA en navegadores compatibles y degrada de forma explícita cuando una capacidad móvil no está disponible.
+3. Ninguna empresa puede leer, buscar, exportar o modificar datos de otra.
+4. Los eventos originales no se sobrescriben; correcciones y decisiones quedan enlazadas y auditadas.
+5. Datos reales del piloto se cargan por un proceso privado, reproducible y excluido de Git.
+6. Cada corte empieza con una prueba roja y termina con `npm run test:factory` verde.
+7. La documentación viva refleja la arquitectura realmente implementada.
+

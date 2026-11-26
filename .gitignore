@@ -1,0 +1,37 @@
+# Dependencies and builds
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.vite/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+service-account*.json
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Firebase local state and customer data
+.firebase/
+.firebase-data/
+firebase-export-*/
+data/
+private-data/
+uploads/
+
+# Real client source documents are never versioned
+docs/documentacion_anexa/
+02-DOCS/CONSULTA-JURIDICA-BLOQUEANTE_RESPUESTAS.md
+02-DOCS/wiki/CONSULTA-JURIDICA-BLOQUEANTE.md
+
+# OS and editors
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
