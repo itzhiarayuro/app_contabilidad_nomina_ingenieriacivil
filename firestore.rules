@@ -93,6 +93,16 @@ service cloud.firestore {
           && hasRole(companyId, ['GH', 'Gerencia']);
         allow write: if false;
       }
+      match /{area}/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && (
+            (area in ['contracts', 'schedules', 'calculationRuns', 'obligations', 'openingBalances', 'projectAssignments']
+              && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia'])))
+            || (area in ['sites', 'projects'] && isStaff(companyId))
+            || (area in ['imports', 'versions'] && hasRole(companyId, ['GH', 'Gerencia']))
+          );
+        allow write: if false;
+      }
     }
   }
 }

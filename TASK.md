@@ -230,3 +230,20 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 6. Pruebas rojas registradas por capacidad antes de escribir la función de producción correspondiente y pruebas verdes posteriores. No snapshots ni pruebas de privados.
 
 **Exclusiones:** nómina completa, PILA, nómina electrónica, banca, biometría, cloud. Las funciones de servidor equivalentes corren únicamente con emuladores locales; no se afirma idoneidad jurídica ni verificación física de GPS/instalación móvil.
+
+---
+
+# Cierre del MVP local — contrato de aceptación (26 de noviembre de 2026)
+
+**Rama:** `feature/mvp-local-complete`. **Seams confirmados:** comando HTTP autenticado y documentos Firestore observables; UI React por rol; dominio puro compartido; reglas del emulador; `test:factory`. Sin navegador físico, cloud ni datos personales reales.
+
+1. `calculateRun` usa contrato, horario, eventos y regla versionada del tenant; registra corrida y obligación COP append-only, vencimiento independiente del modo y anomalías, sin doble cómputo diario/semanal.
+2. CRUD de personas, contratos, horarios, sedes y proyectos por versiones enlazadas, validación de tenant, fechas, COP, porcentajes, roles y bloqueo de contratos liquidados; formularios funcionales por módulo.
+3. CSV y JSON anónimos se previsualizan, validan, guardan y confirman desde UI; saldo inicial append-only e idempotente.
+4. Reportes CSV distintos de asistencia, extras/saldos y costos; evidencia SHA-256 del servidor; autorización por rol y selector UI.
+5. Borrador de liquidación calcula conceptos del contrato/obligaciones; prima proporcional; aprobación por otro actor; bloqueo histórico; reversión crea versión motivada.
+6. Anomalías de secuencia, offline, ubicación, festivo, cierre e incapacidad conservan hechos sin sanción automática.
+7. E2E HTTP de emuladores, servidor, Auth empleado/GH y Firestore final integrado a `test:factory`; suite limpia con `npm ci`, diff check y auditoría.
+8. Cola mínima sin coordenadas y con vencimiento; README/wiki distinguen implementado y límites físicos reales.
+
+**Orden TDD:** una prueba pública roja, implementación mínima verde, siguiente corte vertical; evidencia registrada en wiki. No push ni deploy.

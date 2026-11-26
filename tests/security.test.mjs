@@ -126,3 +126,19 @@ test('hechos de jornada y auditoría no se escriben desde cliente; lecturas resp
     await assertFails(deleteDoc(doc(client('gh-a'), tenant('alpha', area, 'record-demo'))))
   }
 })
+
+test('versiones, corridas y saldos: lectura por rol/propietario y cero escrituras directas', async () => {
+  const areas = ['contracts', 'schedules', 'sites', 'projects', 'projectAssignments', 'calculationRuns', 'obligations', 'openingBalances', 'imports', 'versions']
+  await env.withSecurityRulesDisabled(async context => {
+    for (const area of areas) await setDoc(doc(context.firestore(), tenant('alpha', area, 'new-demo')), { companyId: 'alpha', ownerUid: 'employee-a' })
+  })
+  for (const area of areas) {
+    await assertFails(getDoc(doc(client('gh-b'), tenant('alpha', area, 'new-demo'))))
+    await assertFails(setDoc(doc(client('gh-a'), tenant('alpha', area, 'forged')), { companyId: 'alpha', ownerUid: 'employee-a' }))
+    await assertFails(deleteDoc(doc(client('gh-a'), tenant('alpha', area, 'new-demo'))))
+    await assertSucceeds(getDoc(doc(client('gh-a'), tenant('alpha', area, 'new-demo'))))
+  }
+  await assertSucceeds(getDoc(doc(client('employee-a'), tenant('alpha', 'calculationRuns', 'new-demo'))))
+  await assertFails(getDoc(doc(client('supervisor-a'), tenant('alpha', 'calculationRuns', 'new-demo'))))
+  await assertFails(getDoc(doc(client('employee-a'), tenant('alpha', 'imports', 'new-demo'))))
+})

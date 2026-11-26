@@ -10,13 +10,13 @@
     "preview": "npm run preview -w @factory/web",
     "lint": "npm run lint -w @factory/web",
     "typecheck": "npm run typecheck -w @factory/web",
-    "test:unit": "npm run test:unit -w @factory/web",
+    "test:unit": "npm run test:unit -w @factory/web && node --test tests/calculation.test.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-identity-corte-02",
     "server:local": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node server/start.mjs",
     "seed:local": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/seed-local.mjs",
-    "test:security": "firebase emulators:exec --only auth,firestore --project demo-identity-corte-02 \"node --test tests/security.test.mjs tests/commands.test.mjs\"",
-    "test:factory": "npm run lint && npm run typecheck && npm run test:unit && npm run test:security && npm run build && npm run test:smoke && npm audit --omit=dev"
+    "test:security": "firebase emulators:exec --only auth,firestore --project demo-identity-corte-02 \"node --test tests/security.test.mjs tests/commands.test.mjs tests/mvp.test.mjs tests/e2e-http.test.mjs\"",
+    "test:factory": "npm run lint && npm run typecheck && npm run test:unit && npm run test:security && npm run build && npm run test:smoke && npm audit --omit=dev && git diff --check"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

@@ -109,6 +109,15 @@ export function allocation(amountCop: number, assignments: Pick<CostAssignment, 
   })
 }
 export function previewImport(csv: string) {
+  if (csv.trim().startsWith('[')) {
+    const parsed: unknown = JSON.parse(csv)
+    if (!Array.isArray(parsed)) throw new Error('JSON requiere lista')
+    return previewImport(`personId,amountCop\n${parsed.map(row => {
+      if (typeof row !== 'object' || row === null) return ','
+      const value = row as Record<string, unknown>
+      return `${String(value.personId ?? '')},${String(value.amountCop ?? '')}`
+    }).join('\n')}`)
+  }
   const lines = csv.trim().split(/\r?\n/)
   if (lines.shift() !== 'personId,amountCop') throw new Error('CSV anónimo requiere personId,amountCop')
   const rows: { personId: string; amountCop: number }[] = [], errors: { row: number; reason: string }[] = []

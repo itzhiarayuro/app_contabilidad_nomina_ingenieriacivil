@@ -52,7 +52,7 @@ export async function localCommand(command: string, payload: Record<string, unkn
 
 export async function localRead(companyId: string, role: string, uid: string, area: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(companyId) || !/^[a-zA-Z0-9-]{1,80}$/.test(uid)) throw new Error('ID inválido')
-  const allowed = ['events', 'anomalies', 'consents', 'decisions', 'payments', 'settlements', 'settings', 'operationalFacts']
+  const allowed = ['events', 'anomalies', 'consents', 'decisions', 'payments', 'settlements', 'settings', 'operationalFacts', 'people', 'contracts', 'schedules', 'sites', 'projects', 'projectAssignments', 'calculationRuns', 'imports', 'obligations']
   if (!allowed.includes(area)) return []
   const collectionRef = collection(db, 'tenants', companyId, area)
   const own = role === 'Empleado'
