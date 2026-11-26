@@ -247,3 +247,10 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 8. Cola mínima sin coordenadas y con vencimiento; README/wiki distinguen implementado y límites físicos reales.
 
 **Orden TDD:** una prueba pública roja, implementación mínima verde, siguiente corte vertical; evidencia registrada en wiki. No push ni deploy.
+
+## Corrección operativa: seed local repetible
+
+1. `npm run seed:local` puede ejecutarse más de una vez contra los mismos emuladores sin fallar por correos existentes.
+2. Una repetición conserva el mismo usuario por correo, renueva una clave efímera y repara su membresía ficticia mediante escritura idempotente.
+3. Una prueba de integración ejecuta dos semillas consecutivas y comprueba ocho usuarios únicos y ocho membresías activas.
+4. Solo la clave impresa por la última ejecución permanece vigente.

@@ -14,7 +14,7 @@ npm ci
 npm run emulators
 ```
 
-En **terminal 1** mantén `npm run emulators`; en **terminal 2** ejecuta `npm run seed:local` (claves ficticias efímeras solo en consola); en **terminal 3** mantén `npm run server:local`; en **terminal 4** mantén `npm run dev`. Abrir «Acceso e invitación», empresa `alpha`, correo y contraseña recién generados. La navegación operativa usa la membresía real del emulador; el selector DEMO no cambia permisos. No exponer puertos fuera de loopback.
+En **terminal 1** mantén `npm run emulators`; en **terminal 2** ejecuta `npm run seed:local` (claves ficticias efímeras solo en consola); en **terminal 3** mantén `npm run server:local`; en **terminal 4** mantén `npm run dev`. Abrir «Acceso e invitación», empresa `alpha` o `beta` según el correo, y usar la contraseña recién generada. `seed:local` es repetible: reutiliza las identidades y renueva sus claves, por lo que **solo la salida de la última ejecución es válida**. La navegación operativa usa la membresía real del emulador; el selector DEMO no cambia permisos. No exponer puertos fuera de loopback.
 
 Abrir la URL local que imprime Vite (normalmente `http://localhost:5173`). Para comprobar el artefacto de producción:
 
