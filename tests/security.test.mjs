@@ -101,3 +101,28 @@ test('ningún cliente se autoasigna rol ni modifica identidad o hechos', async (
   await assertFails(setDoc(doc(db, tenant('alpha', 'operationalFacts', 'forged')), { ownerUid: 'employee-a' }))
   await assertFails(setDoc(doc(db, 'platformAdmins/employee-a'), { active: true }))
 })
+
+test('hechos de jornada y auditoría no se escriben desde cliente; lecturas respetan empresa y categoría', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore()
+    for (const company of ['alpha', 'beta']) {
+      const ownerUid = company === 'alpha' ? 'employee-a' : 'employee-b'
+      for (const area of ['events', 'anomalies', 'consents', 'decisions', 'payments', 'settlements', 'settings', 'audit']) {
+        await setDoc(doc(db, tenant(company, area, 'record-demo')), { companyId: company, ownerUid, state: 'Abierta' })
+      }
+    }
+  })
+  const employee = client('employee-a')
+  await assertSucceeds(getDoc(doc(employee, tenant('alpha', 'events', 'record-demo'))))
+  await assertSucceeds(getDoc(doc(employee, tenant('alpha', 'anomalies', 'record-demo'))))
+  await assertFails(getDoc(doc(employee, tenant('beta', 'events', 'record-demo'))))
+  await assertFails(getDoc(doc(employee, tenant('alpha', 'payments', 'record-demo'))))
+  await assertFails(getDoc(doc(client('supervisor-a'), tenant('alpha', 'payments', 'record-demo'))))
+  await assertSucceeds(getDoc(doc(client('gh-a'), tenant('alpha', 'payments', 'record-demo'))))
+  await assertFails(getDoc(doc(client('gh-b'), tenant('alpha', 'settlements', 'record-demo'))))
+  await assertFails(getDoc(doc(client('gh-a'), tenant('alpha', 'audit', 'record-demo'))))
+  for (const area of ['events', 'anomalies', 'consents', 'decisions', 'payments', 'settlements', 'settings', 'audit']) {
+    await assertFails(setDoc(doc(employee, tenant('alpha', area, 'forged')), { companyId: 'alpha', ownerUid: 'employee-a' }))
+    await assertFails(deleteDoc(doc(client('gh-a'), tenant('alpha', area, 'record-demo'))))
+  }
+})

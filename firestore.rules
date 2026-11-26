@@ -58,6 +58,41 @@ service cloud.firestore {
           && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH']));
         allow write: if false;
       }
+      match /events/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || isStaff(companyId));
+        allow write: if false;
+      }
+      match /anomalies/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || isStaff(companyId));
+        allow write: if false;
+      }
+      match /consents/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH']));
+        allow write: if false;
+      }
+      match /decisions/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && hasRole(companyId, ['GH', 'Gerencia']);
+        allow write: if false;
+      }
+      match /payments/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && hasRole(companyId, ['GH', 'Gerencia']);
+        allow write: if false;
+      }
+      match /settlements/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && hasRole(companyId, ['GH', 'Gerencia']);
+        allow write: if false;
+      }
+      match /settings/{id} {
+        allow get, list: if resource.data.companyId == companyId
+          && hasRole(companyId, ['GH', 'Gerencia']);
+        allow write: if false;
+      }
     }
   }
 }

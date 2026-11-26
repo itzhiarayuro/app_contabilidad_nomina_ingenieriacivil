@@ -1,6 +1,6 @@
-# Operación verificable — corte 02 local
+# Operación verificable — prototipo local ampliado
 
-Demo PWA por rol y contrato de reglas de identidad multiempresa en Firebase Emulator. **No es un sistema laboral operativo:** la interfaz solo permite entrar con cuentas ficticias preexistentes del Auth Emulator y consultar membresía/invitación por ID; no crea cuentas, envía invitaciones, registra jornadas, calcula valores ni captura ubicación.
+Demo PWA y comandos locales sobre Firebase Emulator. **No usar con datos reales ni como sistema laboral productivo.** Las capacidades y pendientes exactos están en [la matriz viva](02-DOCS/wiki/IMPLEMENTACION-CORTES-03-09.md).
 
 ## Requisitos
 
@@ -11,8 +11,10 @@ Demo PWA por rol y contrato de reglas de identidad multiempresa en Firebase Emul
 
 ```bash
 npm ci
-npm run dev
+npm run emulators
 ```
+
+En terminales separadas: `npm run seed:local` (claves ficticias efímeras solo en consola), `npm run server:local` y `npm run dev`. Abrir «Acceso e invitación», empresa `alpha`, correo y contraseña recién generados. La navegación operativa usa la membresía real del emulador; el selector DEMO no cambia permisos. No exponer puertos fuera de loopback.
 
 Abrir la URL local que imprime Vite (normalmente `http://localhost:5173`). Para comprobar el artefacto de producción:
 
@@ -21,7 +23,7 @@ npm run test:factory
 npm run preview
 ```
 
-`test:factory` ejecuta, en orden, `lint`, `typecheck`, `test:unit`, `test:security`, `build` y `test:smoke`. La primera ejecución de Firestore Emulator puede descargar su binario Java del distribuidor Firebase; requiere red **solo para instalar herramientas**, no conecta a servicios Firebase productivos durante las pruebas. Después puede usarse la caché local. `test:security` levanta Auth/Firestore en `127.0.0.1:9099/8080` con proyecto ficticio y los cierra al terminar; los puertos deben estar libres. Para inspección manual: `npm run emulators`. No cargar datos reales allí.
+`test:factory` ejecuta, en orden, `lint`, `typecheck`, `test:unit`, `test:security` (reglas y comandos), `build`, `test:smoke` y `npm audit --omit=dev`. La primera ejecución de Firestore Emulator puede descargar su binario Java del distribuidor Firebase; requiere red **solo para instalar herramientas**, no conecta a servicios Firebase productivos durante las pruebas. Después puede usarse la caché local. `test:security` levanta Auth/Firestore en `127.0.0.1:9099/8080` con proyecto ficticio y los cierra al terminar; los puertos deben estar libres. Para inspección manual: `npm run emulators`. No cargar datos reales allí.
 
 El smoke inicia un servidor temporal en `127.0.0.1:4179`, comprueba HTML, bundle, manifiesto, iconos y navegación offline simulada. No prueba instalación física en iOS/Android. En localhost, abrir `preview` para instalar manualmente en un navegador compatible (service worker solo en build de producción).
 
@@ -32,4 +34,4 @@ El smoke inicia un servidor temporal en `127.0.0.1:4179`, comprueba HTML, bundle
 - `firestore.rules`, `firebase.json`, `tests/security.test.mjs`: política y pruebas locales.
 - `02-DOCS/wiki`: fuentes funcionales y [límites del corte 02](02-DOCS/wiki/IMPLEMENTACION-CORTE-02.md).
 
-La configuración de marca solo vive en React: al recargar se restablece. El selector de rol/identidad **no concede permisos**; el formulario de acceso conecta exclusivamente a `127.0.0.1` y requiere emuladores encendidos y cuentas ficticias provisionadas fuera de la UI. Solo funciona en el navegador de la misma máquina que ejecuta los emuladores; no es un flujo móvil remoto. La sesión Auth Emulator puede persistir en el navegador hasta cerrarla. No abre conexiones a Firebase cloud. Las reglas son de lectura por empresa y categoría; todas las escrituras de clientes están denegadas hasta contar con backend auditado para altas, invitaciones y hechos. No agregar datos de clientes, documentos privados ni credenciales al repositorio.
+La marca DEMO solo vive en React: al recargar se restablece. La marca del módulo autenticado se guarda como versión en Firestore local, pero todavía no cambia la apariencia de la demo. El selector de rol/identidad **no concede permisos**; el formulario de acceso conecta exclusivamente a `127.0.0.1`. Solo funciona en el navegador de la misma máquina que ejecuta los emuladores; no es un flujo móvil remoto. La sesión Auth Emulator puede persistir en el navegador hasta cerrarla. No abre conexiones a Firebase cloud. Las reglas deniegan escrituras directas; los comandos del servidor local validan membresía y rol. No agregar datos de clientes, documentos privados ni credenciales al repositorio.

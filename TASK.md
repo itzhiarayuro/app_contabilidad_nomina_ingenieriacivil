@@ -203,3 +203,30 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 6. `npm run test:factory` pasa lint, tipos, UI, reglas/emulador, build y smoke PWA; README y wiki documentan comandos y límites verificados.
 
 **Orden TDD:** contrato → prueba roja de reglas/UI → implementación mínima → factory verde.
+
+---
+
+# Contrato consolidado — Cortes 3–9 (MVP local, 26 de noviembre de 2026)
+
+**Rama de entrega:** `feature/mvp-local-complete`. Solo Firebase Emulator Suite, fixtures alpha/beta `.invalid`; sin cloud, datos privados, Docker ni despliegue.
+
+## Seams públicos y criterios observables
+
+| Seam | Contrato observable |
+|---|---|
+| UI React/PWA | La identidad autenticada en Auth Emulator y membresía activa gobiernan navegación y consultas; empleado marca cuatro estados con confirmación final, cola offline visible y consentimiento previo a solicitar ubicación. GH resuelve casos; Gerencia decide extras; marca de tenant persiste. No se presenta GPS de fondo como garantizado. |
+| Dominio puro | Entrada explícita de reloj, zona America/Bogota, contratos/reglas vigentes, eventos y pagos. Intervalos cruzan medianoche, franjas, semana y vigencia sin doble contabilización; COP/minutos enteros y redondeo documentado. Prima proporcional incluso en vínculos menores a seis meses; incertidumbre jurídica bloquea la afirmación de valor definitivo. |
+| Reglas Firebase | Lectura por tenant/rol/propietario y categoría; ninguna escritura sensible de cliente, incluidas auditoría y liquidación aprobada. Pruebas alpha/beta y escalamiento. |
+| Comandos servidor | Auth Emulator autentica; cada comando valida membresía, tenant, rol, secuencia, `eventId`, justificación y bloqueo histórico en transacción. `receivedAt` lo asigna servidor; auditoría append-only. Ninguna aprobación propia. |
+| Sistema | Instalación limpia `npm ci`; `test:factory` cubre lint, tipos, unitarias, seguridad/integración con emuladores, build, smoke HTTP/DOM y auditoría de dependencias de producción. |
+
+## Capacidades mínimas
+
+1. Configuración versionada y tipos validados: personas, contratos, horarios, sedes, proyectos, consentimiento, jornadas, eventos, anomalías, correcciones, decisiones, reglas, corridas, obligaciones, pagos, asignaciones, importaciones y liquidaciones.
+2. Comandos locales para configuración, jornada, corrección, resolución, extras, pago, importación y borrador/aprobación/reversión de liquidación; hechos originales no editables.
+3. Evidencia de ubicación limitada: cálculo puro de radio y precisión, informativo/restrictivo, no verificable nunca equiparado a ausencia.
+4. Cálculo propuesto y trazable; separar registrado, reconocido, ordinario, extra propuesta/aprobada, causado, pagado y saldo. FIN_CONTRATO conserva vencimiento y alerta.
+5. CSV/JSON anónimo con preview y errores por fila; confirmación de saldo inicial; CSV de asistencia/extras/saldos/costos; PDF/Excel completos expresamente pendientes.
+6. Pruebas rojas registradas por capacidad antes de escribir la función de producción correspondiente y pruebas verdes posteriores. No snapshots ni pruebas de privados.
+
+**Exclusiones:** nómina completa, PILA, nómina electrónica, banca, biometría, cloud. Las funciones de servidor equivalentes corren únicamente con emuladores locales; no se afirma idoneidad jurídica ni verificación física de GPS/instalación móvil.

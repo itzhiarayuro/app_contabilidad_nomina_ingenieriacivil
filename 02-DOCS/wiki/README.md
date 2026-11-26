@@ -4,6 +4,8 @@ El [SPEC de lógica de negocio](SPEC.md) es la fuente funcional versionada. Los 
 
 El [corte 02](IMPLEMENTACION-CORTE-02.md) incorpora reglas de aislamiento probadas en Auth/Firestore Emulator. La interfaz sigue siendo una demo sin inicio de sesión efectivo.
 
+**Estado actual de esta rama:** [implementación parcial de cortes 3–9](IMPLEMENTACION-CORTES-03-09.md). La autenticación ficticia sí habilita módulos locales y comandos en el emulador cuando se arranca también el servidor; el selector DEMO permanece separado. La matriz enlazada enumera lo pendiente y prevalece sobre afirmaciones anteriores de que todavía no hay comandos.
+
 **Desarrollo habilitado:** las decisiones laborales pendientes se implementan como estados, fuentes, advertencias y controles específicos. No bloquean la construcción general de la aplicación. Los documentos y datos reales del piloto permanecen fuera de Git y se cargan únicamente en el ambiente privado correspondiente.
 
 Las [decisiones del dueño del producto y la revisión de la respuesta de otra IA](DECISIONES-MVP-Y-REVISION-JURIDICA.md) precisan el alcance del MVP y señalan qué sigue sin respaldo jurídico o documental.

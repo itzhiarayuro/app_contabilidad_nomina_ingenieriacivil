@@ -1,5 +1,7 @@
-import { useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useState, type CSSProperties } from 'react'
 import './style.css'
+
+const Operations = lazy(() => import('./Operations'))
 
 const roles = ['Empleado', 'Supervisor', 'GH', 'Gerencia', 'Super Admin'] as const
 type Role = (typeof roles)[number]
@@ -95,6 +97,9 @@ export default function App() {
   const [demoIdentity, setDemoIdentity] = useState<Role | null>(null)
   const [localAccess, setLocalAccess] = useState('')
   const [localSession, setLocalSession] = useState(false)
+  const [activeIdentity, setActiveIdentity] = useState<{ uid: string; role: string; companyId: string } | null>(null)
+  const readOperation = useCallback(async (area: string) => activeIdentity ? (await import('./localIdentity')).localRead(activeIdentity.companyId, activeIdentity.role, activeIdentity.uid, area) : [], [activeIdentity])
+  const sendOperation = useCallback(async (command: string, payload: Record<string, unknown>) => (await import('./localIdentity')).localCommand(command, payload), [])
   const [brand, setBrand] = useState({ name: 'Nexo Operación', mark: 'N', primary: '#174e52', accent: '#c27c43' })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const view = views[role]
@@ -114,7 +119,7 @@ export default function App() {
       <div className="workspace">
         <header className="topbar"><div className="mobile-identity"><span className="identity-mark" aria-hidden="true">{brand.mark || 'N'}</span><strong>{brand.name || 'Sin nombre'}</strong></div><div className="crumb">{brand.name || 'Sin nombre'} <span>/</span> {role}</div><div className="top-actions"><span className="demo-pill">● EMULADOR LOCAL · DEMO</span><button className="settings-trigger" type="button" onClick={() => setAccessOpen(!accessOpen)} aria-expanded={accessOpen} aria-controls="access-panel">Acceso e invitación</button><button className="settings-trigger" type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="brand-panel">Configurar marca</button></div></header>
         <main>
-          <div className="notice" role="note"><strong>Entorno de demostración</strong><span>Datos ficticios y anónimos. Sin marcaciones, cálculos, pagos ni ubicación reales.</span></div>
+          <div className="notice" role="note"><strong>Entorno de demostración</strong><span>{activeIdentity ? 'Sesión ficticia en emulador local; operaciones disponibles abajo. La vista por rol DEMO sigue siendo simulada.' : 'Datos ficticios y anónimos. Sin marcaciones, cálculos, pagos ni ubicación reales.'}</span></div>
           {accessOpen && <section id="access-panel" className="brand-panel access-panel" aria-label="Acceso e invitaciones"><h2>Acceso e invitaciones</h2><p>Emulador local: la invitación requiere correo verificado y alta por servidor. Esta pantalla no envía invitaciones ni crea cuentas. Usa únicamente credenciales ficticias creadas en Auth Emulator. La vista DEMO no representa permisos.</p><form className="brand-fields" onSubmit={async (event) => {
             event.preventDefault()
             const data = new FormData(event.currentTarget)
@@ -122,11 +127,13 @@ export default function App() {
               const { inspectLocalIdentity } = await import('./localIdentity')
               const result = await inspectLocalIdentity(String(data.get('company')), String(data.get('email')), String(data.get('password')), String(data.get('invitation')))
               setLocalSession(true)
+              if (result.role && ['Empleado', 'Supervisor', 'GH', 'Gerencia'].includes(result.role)) setActiveIdentity({ uid: result.uid, role: result.role, companyId: String(data.get('company')) })
               setLocalAccess(`Auth Emulator: sesión ${result.uid}. Membresía: ${result.role ?? 'ninguna'}. Invitación: ${result.invitation ? 'visible' : 'no disponible'}. La vista continúa en DEMO.`)
             } catch {
               setLocalAccess('No se pudo verificar el acceso local. Revisa emuladores, credenciales ficticias y empresa.')
             }
-          }}><label>Empresa DEMO<input name="company" required defaultValue="alpha" autoComplete="off" /></label><label>Correo ficticio<input name="email" required type="email" autoComplete="username" /></label><label>Contraseña local<input name="password" required type="password" autoComplete="current-password" /></label><label>ID de invitación (opcional)<input name="invitation" autoComplete="off" /></label><button className="settings-trigger" type="submit">Entrar en Auth Emulator</button></form>{localSession && <button className="settings-trigger" type="button" onClick={async () => { const { leaveLocalIdentity } = await import('./localIdentity'); await leaveLocalIdentity(); setLocalSession(false); setLocalAccess('Sesión local cerrada.') }}>Cerrar sesión local</button>}<div className="identity-options">{roles.map((item) => <button key={item} type="button" className="settings-trigger" onClick={() => { setDemoIdentity(item); setRole(item) }}>Identidad DEMO {item}</button>)}</div>{demoIdentity && <p role="status">Identidad simulada: {demoIdentity}. Sin acceso real a Firestore.</p>}{localAccess && <p role="status">{localAccess}</p>}</section>}
+          }}><label>Empresa DEMO<input name="company" required defaultValue="alpha" autoComplete="off" /></label><label>Correo ficticio<input name="email" required type="email" autoComplete="username" /></label><label>Contraseña local<input name="password" required type="password" autoComplete="current-password" /></label><label>ID de invitación (opcional)<input name="invitation" autoComplete="off" /></label><button className="settings-trigger" type="submit">Entrar en Auth Emulator</button></form>{localSession && <button className="settings-trigger" type="button" onClick={async () => { const { leaveLocalIdentity } = await import('./localIdentity'); await leaveLocalIdentity(); setLocalSession(false); setActiveIdentity(null); setLocalAccess('Sesión local cerrada.') }}>Cerrar sesión local</button>}<div className="identity-options">{roles.map((item) => <button key={item} type="button" className="settings-trigger" onClick={() => { setDemoIdentity(item); setRole(item) }}>Identidad DEMO {item}</button>)}</div>{demoIdentity && <p role="status">Identidad simulada: {demoIdentity}. Sin acceso real a Firestore.</p>}{localAccess && <p role="status">{localAccess}</p>}</section>}
+          {activeIdentity && <Suspense fallback={<p>Abriendo módulos locales…</p>}><Operations key={`${activeIdentity.companyId}:${activeIdentity.uid}`} companyId={activeIdentity.companyId} role={activeIdentity.role} uid={activeIdentity.uid} command={sendOperation} read={readOperation} /></Suspense>}
           {settingsOpen && <section id="brand-panel" className="brand-panel" aria-label="Configuración de marca"><div><h2>Identidad de la empresa</h2><p>Personalización temporal de esta sesión. Los estados conservan su significado.</p></div><div className="brand-fields"><label>Nombre de empresa<input value={brand.name} maxLength={40} onChange={(event) => setBrand({ ...brand, name: event.target.value })} /></label><label>Logo textual<input value={brand.mark} maxLength={3} onChange={(event) => setBrand({ ...brand, mark: event.target.value })} /></label><label>Color principal<input type="color" value={brand.primary} onChange={(event) => setBrand({ ...brand, primary: event.target.value })} /></label><label>Color de acento<input type="color" value={brand.accent} onChange={(event) => setBrand({ ...brand, accent: event.target.value })} /></label></div></section>}
           <section className="hero" aria-labelledby="page-title"><div><div className="eyebrow"><span className="eyebrow-line" />{view.eyebrow}</div><h1 id="page-title">{view.title}</h1><p>{view.intro}</p><div className="hero-meta"><span>ROL ACTIVO <strong>{role}</strong></span><span>CONTEXTO <strong>{brand.name || 'Sin nombre'}</strong></span></div></div><div className="hero-art" aria-hidden="true"><span className="art-ring ring-one" /><span className="art-ring ring-two" /><span className="art-center">{brand.mark || 'N'}</span><span className="art-cross">+</span></div></section>
           <div className="section-heading"><div><span className="section-index">01 / PANORAMA</span><h2>Lo importante, a primera vista</h2></div><span className="section-aside">Ejemplo de interfaz · {role}</span></div>
