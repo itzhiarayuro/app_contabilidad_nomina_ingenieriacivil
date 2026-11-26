@@ -1,10 +1,10 @@
 import { initializeApp, getApps } from 'firebase/app'
-import { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore'
 
 // Solo proyecto demo y endpoints loopback. No existe configuración cloud ni fallback remoto.
 const app = getApps()[0] ?? initializeApp({ apiKey: 'demo-local-only', projectId: 'demo-identity-corte-02', authDomain: 'localhost' })
-const auth = getAuth(app)
+const auth = initializeAuth(app, { persistence: inMemoryPersistence })
 const db = getFirestore(app)
 connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
 connectFirestoreEmulator(db, '127.0.0.1', 8080)

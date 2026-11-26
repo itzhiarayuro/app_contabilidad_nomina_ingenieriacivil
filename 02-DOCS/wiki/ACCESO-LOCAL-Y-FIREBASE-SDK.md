@@ -14,6 +14,7 @@ La instalación había resuelto dos versiones de `@firebase/app`. Vite registrab
 - `firebase` queda alineado en la raíz y `apps/web`.
 - El override raíz fija una sola versión de `@firebase/app` para todos los workspaces.
 - El lockfile se regeneró desde una instalación limpia y `npm ci` conserva una sola familia compatible del SDK.
+- Auth Emulator usa persistencia en memoria: al recargar no intenta restaurar una sesión perteneciente a una ejecución anterior del emulador.
 - `npm run dev:local` concentra emuladores, semilla, servidor e interfaz en un proceso operativo.
 - La semilla sigue siendo repetible: conserva el usuario ficticio, repara su membresía y renueva su clave. En consecuencia, las claves de ejecuciones anteriores dejan de ser válidas deliberadamente.
 
