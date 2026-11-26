@@ -254,3 +254,10 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 2. Una repetición conserva el mismo usuario por correo, renueva una clave efímera y repara su membresía ficticia mediante escritura idempotente.
 3. Una prueba de integración ejecuta dos semillas consecutivas y comprueba ocho usuarios únicos y ocho membresías activas.
 4. Solo la clave impresa por la última ejecución permanece vigente.
+
+## Corrección operativa: acceso real desde navegador y arranque único
+
+1. La app y las herramientas usan una sola versión compatible del SDK Firebase; un navegador real puede registrar Auth, iniciar sesión y leer la membresía.
+2. `npm run dev:local` comprueba puertos, reutiliza servicios activos, levanta únicamente los faltantes y ejecuta una sola semilla visible.
+3. El comando informa `http://localhost:5173`, empresa/correo y que solo la última clave impresa es válida.
+4. Una prueba automatizada cubre la detección de puertos abiertos/cerrados; la evidencia de navegador comprueba que aparece `Operación local` y el módulo `Hoy`.

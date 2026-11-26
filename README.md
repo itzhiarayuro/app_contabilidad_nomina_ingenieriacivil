@@ -11,10 +11,12 @@ PWA y comandos HTTP locales sobre Firebase Emulator. **No usar con datos reales 
 
 ```bash
 npm ci
-npm run emulators
+npm run dev:local
 ```
 
-En **terminal 1** mantén `npm run emulators`; en **terminal 2** ejecuta `npm run seed:local` (claves ficticias efímeras solo en consola); en **terminal 3** mantén `npm run server:local`; en **terminal 4** mantén `npm run dev`. Abrir «Acceso e invitación», empresa `alpha` o `beta` según el correo, y usar la contraseña recién generada. `seed:local` es repetible: reutiliza las identidades y renueva sus claves, por lo que **solo la salida de la última ejecución es válida**. La navegación operativa usa la membresía real del emulador; el selector DEMO no cambia permisos. No exponer puertos fuera de loopback.
+Ese único comando inicia o reutiliza Auth Emulator, Firestore Emulator, el servidor de comandos y Vite; después renueva las identidades ficticias e imprime los accesos vigentes. Abrir `http://localhost:5173`, entrar en «Acceso e invitación», usar empresa `alpha` o `beta` según el correo y dejar la invitación vacía. **Solo la clave impresa por la última ejecución es válida.** La navegación operativa usa la membresía real del emulador; el selector DEMO no cambia permisos. No exponer puertos fuera de loopback.
+
+Los comandos `npm run emulators`, `npm run seed:local`, `npm run server:local` y `npm run dev` se conservan únicamente para diagnóstico manual avanzado. No son necesarios para el uso local normal.
 
 Abrir la URL local que imprime Vite (normalmente `http://localhost:5173`). Para comprobar el artefacto de producción:
 

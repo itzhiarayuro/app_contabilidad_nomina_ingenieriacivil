@@ -6,11 +6,12 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @factory/web",
+    "dev:local": "node scripts/dev-local.mjs",
     "build": "npm run build -w @factory/web",
     "preview": "npm run preview -w @factory/web",
     "lint": "npm run lint -w @factory/web",
     "typecheck": "npm run typecheck -w @factory/web",
-    "test:unit": "npm run test:unit -w @factory/web && node --test tests/calculation.test.mjs",
+    "test:unit": "npm run test:unit -w @factory/web && node --test tests/calculation.test.mjs tests/dev-local.test.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-identity-corte-02",
     "server:local": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node server/start.mjs",
@@ -24,6 +25,7 @@
     "firebase-tools": "^15.37.0"
   },
   "overrides": {
+    "@firebase/app": "0.16.2",
     "@grpc/grpc-js": "1.14.7"
   }
 }
