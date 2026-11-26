@@ -170,3 +170,17 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 6. Cada corte empieza con una prueba roja y termina con `npm run test:factory` verde.
 7. La documentación viva refleja la arquitectura realmente implementada.
 
+## Corte vertical 1 — demo PWA local (26 de noviembre de 2026)
+
+**Alcance de esta entrega:** únicamente una interfaz demostrativa local, sin autenticación, persistencia, GPS, cálculo laboral, Firebase ni datos de clientes. Las decisiones de arquitectura de los cortes posteriores no son capacidades implementadas.
+
+**Interfaces de prueba:** UI accesible observada por rol y configuración de marca; comandos npm (`dev`, `build`, `test:factory`) y respuesta HTTP del sitio compilado.
+
+**Criterios de aceptación del corte:**
+
+1. Workspace npm con aplicación React/TypeScript/Vite, arranque y compilación locales.
+2. Selector demo de los cinco roles; cada selección presenta su pregunta principal y contenido propio sin afirmar operaciones aún inexistentes.
+3. Nombre, monograma y dos colores editables en memoria; el cambio afecta encabezado, navegación y dashboard, sin alterar colores semánticos.
+4. Manifiesto, iconos locales y service worker ofrecen instalación en navegadores compatibles y shell offline tras una visita; las pruebas no requieren servicios remotos.
+5. `npm run test:factory` ejecuta lint, typecheck, unitarias de UI, build y smoke HTTP de los artefactos PWA.
+6. Solo fixtures ficticios y anónimos; README y wiki distinguen demo de arquitectura futura.

@@ -1,0 +1,15 @@
+{
+  "name": "operacion-verificable",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "npm run dev -w @factory/web",
+    "build": "npm run build -w @factory/web",
+    "preview": "npm run preview -w @factory/web",
+    "lint": "npm run lint -w @factory/web",
+    "typecheck": "npm run typecheck -w @factory/web",
+    "test:unit": "npm run test:unit -w @factory/web",
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:factory": "npm run lint && npm run typecheck && npm run test:unit && npm run build && npm run test:smoke"
+  }
+}
