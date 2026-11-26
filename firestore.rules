@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function membership(companyId) {
+      return get(/databases/$(database)/documents/tenants/$(companyId)/members/$(request.auth.uid));
+    }
+    function hasRole(companyId, roles) {
+      return signedIn()
+        && membership(companyId).data.status == 'active'
+        && membership(companyId).data.companyId == companyId
+        && membership(companyId).data.uid == request.auth.uid
+        && membership(companyId).data.role in roles;
+    }
+    function isOwner(companyId, ownerUid) {
+      return hasRole(companyId, ['Empleado', 'Supervisor', 'GH', 'Gerencia'])
+        && ownerUid == request.auth.uid;
+    }
+    function isStaff(companyId) {
+      return hasRole(companyId, ['Supervisor', 'GH', 'Gerencia']);
+    }
+    match /platformAdmins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid && resource.data.active == true;
+      allow list, write: if false;
+    }
+    match /tenants/{companyId} {
+      allow read, write: if false;
+      match /members/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid
+          && resource.data.uid == uid && resource.data.companyId == companyId;
+        allow list, write: if false;
+      }
+      match /invitations/{invitationId} {
+        allow get: if signedIn() && request.auth.token.email_verified == true
+          && resource.data.email == request.auth.token.email
+          && resource.data.status == 'pending';
+        allow list, write: if false;
+      }
+      match /people/{personId} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia']));
+        allow write: if false;
+      }
+      match /operationalFacts/{factId} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || isStaff(companyId));
+        allow write: if false;
+      }
+      match /compensation/{recordId} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia']));
+        allow write: if false;
+      }
+      match /medical/{recordId} {
+        allow get, list: if resource.data.companyId == companyId
+          && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH']));
+        allow write: if false;
+      }
+    }
+  }
+}

@@ -2,6 +2,8 @@
 
 El [SPEC de lógica de negocio](SPEC.md) es la fuente funcional versionada. Los documentos reales del piloto se conservan fuera de Git y nunca sustituyen una regla aprobada. El [primer corte implementado](IMPLEMENTACION-CORTE-01.md) es una demo local PWA sin servicios ni datos laborales.
 
+El [corte 02](IMPLEMENTACION-CORTE-02.md) incorpora reglas de aislamiento probadas en Auth/Firestore Emulator. La interfaz sigue siendo una demo sin inicio de sesión efectivo.
+
 **Desarrollo habilitado:** las decisiones laborales pendientes se implementan como estados, fuentes, advertencias y controles específicos. No bloquean la construcción general de la aplicación. Los documentos y datos reales del piloto permanecen fuera de Git y se cargan únicamente en el ambiente privado correspondiente.
 
 Las [decisiones del dueño del producto y la revisión de la respuesta de otra IA](DECISIONES-MVP-Y-REVISION-JURIDICA.md) precisan el alcance del MVP y señalan qué sigue sin respaldo jurídico o documental.
@@ -10,7 +12,7 @@ Las [decisiones del dueño del producto y la revisión de la respuesta de otra I
 
 La [arquitectura Firebase del piloto](ARCHITECTURE.md) fija componentes, aislamiento multiempresa, flujo de marcación, tratamiento de ubicación en Android/iPhone personales, cálculo trazable y presentación del caso piloto para Gerencia y GH. Es una decisión de diseño; todavía no existe una aplicación desplegada de este proyecto.
 
-La arquitectura **real** de la demo está descrita en [IMPLEMENTACION-CORTE-01.md](IMPLEMENTACION-CORTE-01.md). La arquitectura Firebase sigue siendo objetivo posterior y no está implementada.
+La arquitectura **real** está descrita por [corte 01](IMPLEMENTACION-CORTE-01.md) y [corte 02](IMPLEMENTACION-CORTE-02.md). Solo Auth/Firestore Emulator y las reglas locales de identidad forman parte del objetivo Firebase implementado.
 
 ## Dirección de experiencia
 

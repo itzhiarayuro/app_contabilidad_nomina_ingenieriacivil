@@ -91,6 +91,10 @@ const views: Record<Role, {
 
 export default function App() {
   const [role, setRole] = useState<Role>('Empleado')
+  const [accessOpen, setAccessOpen] = useState(false)
+  const [demoIdentity, setDemoIdentity] = useState<Role | null>(null)
+  const [localAccess, setLocalAccess] = useState('')
+  const [localSession, setLocalSession] = useState(false)
   const [brand, setBrand] = useState({ name: 'Nexo Operación', mark: 'N', primary: '#174e52', accent: '#c27c43' })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const view = views[role]
@@ -105,18 +109,30 @@ export default function App() {
         <nav aria-label="Roles de demostración">
           {roles.map((item) => <button type="button" className={`role-button ${role === item ? 'active' : ''}`} aria-current={role === item ? 'page' : undefined} key={item} onClick={() => setRole(item)}><span className="role-glyph" aria-hidden="true">{item === 'Super Admin' ? '✳' : item.charAt(0)}</span>{item}<span className="role-arrow" aria-hidden="true">↗</span></button>)}
         </nav>
-        <div className="sidebar-bottom"><span className="status-dot" /> Demo local · Sin sesión real<br /><small>Los datos no se guardan ni se envían.</small></div>
+        <div className="sidebar-bottom"><span className="status-dot" /> Emulador local · Sin sesión real<br /><small>El selector DEMO no otorga permisos.</small></div>
       </aside>
       <div className="workspace">
-        <header className="topbar"><div className="mobile-identity"><span className="identity-mark" aria-hidden="true">{brand.mark || 'N'}</span><strong>{brand.name || 'Sin nombre'}</strong></div><div className="crumb">{brand.name || 'Sin nombre'} <span>/</span> {role}</div><div className="top-actions"><span className="demo-pill">● MODO DEMO</span><button className="settings-trigger" type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="brand-panel">Configurar marca</button></div></header>
+        <header className="topbar"><div className="mobile-identity"><span className="identity-mark" aria-hidden="true">{brand.mark || 'N'}</span><strong>{brand.name || 'Sin nombre'}</strong></div><div className="crumb">{brand.name || 'Sin nombre'} <span>/</span> {role}</div><div className="top-actions"><span className="demo-pill">● EMULADOR LOCAL · DEMO</span><button className="settings-trigger" type="button" onClick={() => setAccessOpen(!accessOpen)} aria-expanded={accessOpen} aria-controls="access-panel">Acceso e invitación</button><button className="settings-trigger" type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="brand-panel">Configurar marca</button></div></header>
         <main>
           <div className="notice" role="note"><strong>Entorno de demostración</strong><span>Datos ficticios y anónimos. Sin marcaciones, cálculos, pagos ni ubicación reales.</span></div>
+          {accessOpen && <section id="access-panel" className="brand-panel access-panel" aria-label="Acceso e invitaciones"><h2>Acceso e invitaciones</h2><p>Emulador local: la invitación requiere correo verificado y alta por servidor. Esta pantalla no envía invitaciones ni crea cuentas. Usa únicamente credenciales ficticias creadas en Auth Emulator. La vista DEMO no representa permisos.</p><form className="brand-fields" onSubmit={async (event) => {
+            event.preventDefault()
+            const data = new FormData(event.currentTarget)
+            try {
+              const { inspectLocalIdentity } = await import('./localIdentity')
+              const result = await inspectLocalIdentity(String(data.get('company')), String(data.get('email')), String(data.get('password')), String(data.get('invitation')))
+              setLocalSession(true)
+              setLocalAccess(`Auth Emulator: sesión ${result.uid}. Membresía: ${result.role ?? 'ninguna'}. Invitación: ${result.invitation ? 'visible' : 'no disponible'}. La vista continúa en DEMO.`)
+            } catch {
+              setLocalAccess('No se pudo verificar el acceso local. Revisa emuladores, credenciales ficticias y empresa.')
+            }
+          }}><label>Empresa DEMO<input name="company" required defaultValue="alpha" autoComplete="off" /></label><label>Correo ficticio<input name="email" required type="email" autoComplete="username" /></label><label>Contraseña local<input name="password" required type="password" autoComplete="current-password" /></label><label>ID de invitación (opcional)<input name="invitation" autoComplete="off" /></label><button className="settings-trigger" type="submit">Entrar en Auth Emulator</button></form>{localSession && <button className="settings-trigger" type="button" onClick={async () => { const { leaveLocalIdentity } = await import('./localIdentity'); await leaveLocalIdentity(); setLocalSession(false); setLocalAccess('Sesión local cerrada.') }}>Cerrar sesión local</button>}<div className="identity-options">{roles.map((item) => <button key={item} type="button" className="settings-trigger" onClick={() => { setDemoIdentity(item); setRole(item) }}>Identidad DEMO {item}</button>)}</div>{demoIdentity && <p role="status">Identidad simulada: {demoIdentity}. Sin acceso real a Firestore.</p>}{localAccess && <p role="status">{localAccess}</p>}</section>}
           {settingsOpen && <section id="brand-panel" className="brand-panel" aria-label="Configuración de marca"><div><h2>Identidad de la empresa</h2><p>Personalización temporal de esta sesión. Los estados conservan su significado.</p></div><div className="brand-fields"><label>Nombre de empresa<input value={brand.name} maxLength={40} onChange={(event) => setBrand({ ...brand, name: event.target.value })} /></label><label>Logo textual<input value={brand.mark} maxLength={3} onChange={(event) => setBrand({ ...brand, mark: event.target.value })} /></label><label>Color principal<input type="color" value={brand.primary} onChange={(event) => setBrand({ ...brand, primary: event.target.value })} /></label><label>Color de acento<input type="color" value={brand.accent} onChange={(event) => setBrand({ ...brand, accent: event.target.value })} /></label></div></section>}
           <section className="hero" aria-labelledby="page-title"><div><div className="eyebrow"><span className="eyebrow-line" />{view.eyebrow}</div><h1 id="page-title">{view.title}</h1><p>{view.intro}</p><div className="hero-meta"><span>ROL ACTIVO <strong>{role}</strong></span><span>CONTEXTO <strong>{brand.name || 'Sin nombre'}</strong></span></div></div><div className="hero-art" aria-hidden="true"><span className="art-ring ring-one" /><span className="art-ring ring-two" /><span className="art-center">{brand.mark || 'N'}</span><span className="art-cross">+</span></div></section>
           <div className="section-heading"><div><span className="section-index">01 / PANORAMA</span><h2>Lo importante, a primera vista</h2></div><span className="section-aside">Ejemplo de interfaz · {role}</span></div>
           <div className="metrics">{view.cards.map((card) => <article className="metric" key={card.label}><div className="metric-top"><span>{card.label}</span><span className="metric-icon" aria-hidden="true">↗</span></div><strong>{card.value}</strong><p>{card.detail}</p><span className="state">{card.state}</span></article>)}</div>
           <div className="lower-grid"><section className="queue" aria-labelledby="queue-title"><div className="panel-header"><div><span className="section-index">02 / SIGUIENTE PASO</span><h2 id="queue-title">{view.primary}</h2></div><span className="panel-badge">VISTA DEMO</span></div><div className="queue-list">{view.queue.map((item, index) => <div className="queue-item" key={item.title}><span className="queue-number">0{index + 1}</span><div><strong>{item.title}</strong><p>{item.detail}</p></div><span className="tag">{item.tag}</span></div>)}</div></section><aside className="principle"><div className="principle-icon" aria-hidden="true">◎</div><span className="section-index">CRITERIO DE PRODUCTO</span><h2>Un dato no es una decisión.</h2><p>Hechos registrados, propuestas, confirmaciones y estimaciones se presentan por separado. Esta demo no realiza acciones laborales.</p><div className="principle-footer">DISEÑADO PARA EXPLICAR <span>↗</span></div></aside></div>
-          <footer>© {brand.name || 'Sin nombre'} · Demostración local <span>Operación verificable / Corte 01</span></footer>
+          <footer>© {brand.name || 'Sin nombre'} · Demostración local <span>Operación verificable / Corte 02</span></footer>
         </main>
       </div>
     </div>

@@ -184,3 +184,22 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 4. Manifiesto, iconos locales y service worker ofrecen instalación en navegadores compatibles y shell offline tras una visita; las pruebas no requieren servicios remotos.
 5. `npm run test:factory` ejecuta lint, typecheck, unitarias de UI, build y smoke HTTP de los artefactos PWA.
 6. Solo fixtures ficticios y anónimos; README y wiki distinguen demo de arquitectura futura.
+
+---
+
+# Corte vertical 2 — identidad multiempresa local (26 de noviembre de 2026)
+
+**Rama:** `feature/identity-tenant-corte-02`. Solo este worktree; sin cloud, deploy, Docker, push ni datos reales.
+
+**Interfaces de prueba acordadas por el contrato global:** reglas Firestore ejecutadas en Emulator Suite (capturan accesos cruzados y cambios de rol, no sustituyen controles de SDK servidor); UI observable de acceso/invitación y selector DEMO (captura claridad del estado, no autentica en producción); `npm run test:factory` y smoke PWA (capturan reproducibilidad local, no instalación física).
+
+**Criterios de aceptación exactos:**
+
+1. `npm run emulators` inicia solo Auth y Firestore con proyecto ficticio; `npm run test:security` los arranca y detiene automáticamente para probar reglas sin credenciales ni red de Firebase productivo.
+2. Membresías `tenants/{companyId}/members/{uid}` con rol Empleado, Supervisor, GH o Gerencia; invitaciones `tenants/{companyId}/invitations/{id}` solo de lectura para destinatario autenticado, y administración de identidad del SaaS separada. Ningún cliente puede crear, cambiar o borrar membresías, invitaciones ni privilegios; el alta/aceptación efectiva queda reservada a backend futuro.
+3. Reglas cerradas por defecto: empleado solo su ficha y hechos propios; Supervisor ve hechos operativos de su empresa, no compensación ni salud; GH ve su empresa, incluida salud y compensación; Gerencia ve hechos y compensación, no soportes de salud; Super Admin no lee datos laborales sin mecanismo excepcional futuro. Ningún rol cruza empresas ni adquiere permisos cambiando campos del documento.
+4. UI conserva diseño y marca del corte 1, añade acceso local e invitación informativa, selector de identidad DEMO marcado como simulación sin otorgar permisos; no afirma que se enviaron invitaciones ni que inició sesión.
+5. Pruebas contra lectura/lista/escritura cruzada, escalamiento de rol, suplantación y acceso anónimo. Fixtures enteramente ficticios.
+6. `npm run test:factory` pasa lint, tipos, UI, reglas/emulador, build y smoke PWA; README y wiki documentan comandos y límites verificados.
+
+**Orden TDD:** contrato → prueba roja de reglas/UI → implementación mínima → factory verde.
