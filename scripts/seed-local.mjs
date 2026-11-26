@@ -19,8 +19,10 @@ for (const company of ['alpha', 'beta']) {
       if (error?.code !== 'auth/user-not-found') throw error
       user = await auth.createUser({ email, password, emailVerified: true })
     }
-    await db.doc(`tenants/${company}/members/${user.uid}`).set({ uid: user.uid, companyId: company, role, status: 'active' })
-    console.log(`${company} ${role}: ${email} / clave efímera: ${password}`)
+    const ref = db.doc(`tenants/${company}/members/${user.uid}`)
+    if (!(await ref.get()).exists) await ref.set({ uid: user.uid, companyId: company, role, label: email, status: 'active' })
+    // Legacy supervisor fixtures remain for regression tests, outside the initial MVP spaces.
+    if (role !== 'Supervisor') console.log(`${company} ${role}: ${email} / clave efímera: ${password}`)
   }
 }
-console.log('Solo las claves de esta última ejecución están vigentes. No guardarlas ni cargar datos reales.')
+console.log('Solo las claves de esta última ejecución están vigentes. Los expedientes privados se cargan separadamente en la BD local.')

@@ -261,3 +261,17 @@ Las pruebas TDD aplicarán cuando se implemente código; esta ampliación solo c
 2. `npm run dev:local` comprueba puertos, reutiliza servicios activos, levanta únicamente los faltantes y ejecuta una sola semilla visible.
 3. El comando informa `http://localhost:5173`, empresa/correo y que solo la última clave impresa es válida.
 4. Una prueba automatizada cubre la detección de puertos abiertos/cerrados; la evidencia de navegador comprueba que aparece `Operación local` y el módulo `Hoy`.
+
+## Experiencia operativa y caso privado local — 26 de noviembre
+
+Decisiones confirmadas: sin tour; perfiles iniciales Empleado, Gestión Humana y Gerencia; cuatro acciones visibles de jornada, con advertencia/confirmación cuando sean atípicas; configuración de perfiles para marca blanca. El caso real se importa a la BD local desde fuentes ignoradas por Git.
+
+1. El ingreso abre una sola aplicación funcional, sin selector de rol que simule permisos ni paneles antiguos de demo.
+2. Empleado puede registrar llegada, almuerzo, regreso y salida final sin imponer almuerzo. Las acciones irregulares conservan el hecho y abren alerta; la salida se confirma. Ubicación detenida durante almuerzo/salida.
+3. Navegación agrupada, controles alineados y adaptables a 390/1440 px; empleado consulta horas, pagos y pendientes; GH y Gerencia usan sus módulos autorizados.
+4. Importador XLSX/DOCX local conserva archivo, SHA-256, hoja/celda, valores guardados, fórmulas y texto de análisis. No introduce datos reales en código, fixtures, bundle, capturas versionadas ni documentación pública.
+5. Caso precargado con filtros mensuales, detalle de marcaciones, comparación matemática contra el Excel y fuentes. Reclamaciones de un análisis se identifican como tales; la carta original no se inventa.
+6. Salario y pagos sin fuente se muestran pendientes, nunca cero ni dinero adeudado confirmado. GH puede documentar base salarial y procedencia localmente.
+7. Gerencia crea perfiles con alcances y los asigna a cuentas existentes; servidor y lecturas aplican límites además del rol base. No hay autoescalamiento desde empleado.
+8. Interfaces de prueba ya acordadas: UI accesible de Empleado/GH/Gerencia; importador de archivos → registros trazables; comandos autenticados → resultado/denegación; comparación por día → cifras de referencia reproducibles. Se mantienen pruebas de aislamiento y e2e HTTP.
+9. Validación en navegador real del ingreso y caso privado, más capturas privadas en tamaños móvil/escritorio. Documentación viva y resultados explícitos.

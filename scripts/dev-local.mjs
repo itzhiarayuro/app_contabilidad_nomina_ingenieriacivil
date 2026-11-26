@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { connect } from 'node:net'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { existsSync, readdirSync, mkdirSync } from 'node:fs'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const emulatorEnvironment = {
@@ -18,6 +19,32 @@ export function isPortOpen(port) {
     socket.once('connect', () => finish(true))
     socket.once('timeout', () => finish(false))
     socket.once('error', () => finish(false))
+  })
+}
+
+export function waitForEmulatorReady(child, timeoutMs = 90000) {
+  return new Promise((resolveReady, rejectReady) => {
+    let output = ''
+    const finish = error => {
+      clearTimeout(timeout)
+      child.stdout?.off('data', inspect)
+      child.stderr?.off('data', inspect)
+      child.off('exit', exited)
+      child.off('error', failed)
+      if (error) rejectReady(error)
+      else resolveReady()
+    }
+    const inspect = chunk => {
+      output = (output + chunk.toString()).slice(-8000)
+      if (output.includes('All emulators ready')) finish()
+    }
+    const exited = () => finish(new Error('Los emuladores terminaron antes de estar listos'))
+    const failed = error => finish(error)
+    const timeout = setTimeout(() => finish(new Error('Los emuladores no quedaron listos a tiempo')), timeoutMs)
+    child.stdout?.on('data', inspect)
+    child.stderr?.on('data', inspect)
+    child.once('exit', exited)
+    child.once('error', failed)
   })
 }
 
@@ -40,28 +67,48 @@ function start(label, command, args, options = {}) {
 function run(label, command, args, options = {}) {
   return new Promise((resolveRun, rejectRun) => {
     const child = start(label, command, args, options)
+    child.once('error', rejectRun)
     child.once('exit', code => code === 0 ? resolveRun() : rejectRun(new Error(`${label} terminó con código ${code}`)))
   })
 }
 
 async function main() {
   const children = []
-  const cleanup = () => {
-    for (const child of children.toReversed()) if (!child.killed) child.kill('SIGTERM')
+  const cleanup = async () => {
+    await Promise.all(children.toReversed().map(child => new Promise(resolveStop => {
+      if (child.exitCode !== null || child.signalCode !== null) { resolveStop(); return }
+      const timeout = setTimeout(resolveStop, 20000)
+      child.once('exit', () => { clearTimeout(timeout); resolveStop() })
+      child.kill('SIGTERM')
+    })))
   }
-  process.once('SIGINT', () => { cleanup(); process.exit(0) })
-  process.once('SIGTERM', () => { cleanup(); process.exit(0) })
+  const stop = async () => { console.log('\n[local] Cerrando servicios y guardando la base local…'); await cleanup(); process.exit(0) }
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
 
   try {
     const [authOpen, firestoreOpen] = await Promise.all([isPortOpen(9099), isPortOpen(8080)])
     if (authOpen !== firestoreOpen) throw new Error('Auth y Firestore deben estar ambos activos o ambos apagados')
     if (!authOpen) {
-      children.push(start('Auth + Firestore Emulator', resolve(root, 'node_modules/.bin/firebase'), ['emulators:start', '--only', 'auth,firestore', '--project', 'demo-identity-corte-02']))
+      const runtime = resolve(root, 'private-data/emulator-runtime')
+      mkdirSync(resolve(root, 'private-data'), { recursive: true, mode: 0o700 })
+      const args = ['emulators:start', '--only', 'auth,firestore', '--project', 'demo-identity-corte-02', '--export-on-exit', runtime]
+      const importDirectory = resolve(process.env.LOCAL_EMULATOR_IMPORT ?? runtime)
+      if (existsSync(resolve(importDirectory, 'firebase-export-metadata.json'))) args.push('--import', importDirectory)
+      const emulators = start('Auth + Firestore Emulator', resolve(root, 'node_modules/.bin/firebase'), args, { stdio: ['inherit', 'pipe', 'pipe'] })
+      emulators.stdout.pipe(process.stdout)
+      emulators.stderr.pipe(process.stderr)
+      children.push(emulators)
+      await waitForEmulatorReady(emulators)
       await waitForPorts([9099, 8080], 'Emuladores')
     } else console.log('[local] Reutilizando Auth y Firestore activos.')
 
     console.log('\n[local] Renovando identidades ficticias. Usa únicamente estas claves:')
     await run('seed local', process.execPath, ['scripts/seed-local.mjs'], { env: emulatorEnvironment })
+    const sourceDirectory = resolve(root, 'docs/documentacion_anexa')
+    if (existsSync(sourceDirectory) && readdirSync(sourceDirectory).some(name => name.endsWith('.xlsx'))) {
+      await run('caso privado local', process.execPath, ['scripts/seed-pilot.mjs', sourceDirectory], { env: emulatorEnvironment })
+    }
 
     if (!(await isPortOpen(8787))) {
       children.push(start('servidor de comandos', process.execPath, ['server/start.mjs'], { env: emulatorEnvironment }))
@@ -74,10 +121,10 @@ async function main() {
     } else console.log('[local] Reutilizando interfaz activa en 5173.')
 
     console.log('\n[local] LISTO: http://localhost:5173')
-    console.log('[local] Empresa: alpha o beta, según el correo. Invitación: vacía.')
+    console.log('[local] Empresa: alpha o beta, según el correo. Abre la página y pulsa Ingresar.')
     if (children.length) await new Promise(() => {})
   } catch (error) {
-    cleanup()
+    await cleanup()
     console.error(`\n[local] ERROR: ${error instanceof Error ? error.message : String(error)}`)
     process.exitCode = 1
   }

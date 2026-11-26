@@ -47,6 +47,21 @@ before(async () => {
 })
 after(async () => { await env?.cleanup() })
 
+test('expedientes: solo dueño/GH/Gerencia, documentos solo GH y perfil limitado sin acceso directo', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore()
+    await setDoc(doc(db, tenant('alpha', 'pilotCases', 'private-case')), { companyId: 'alpha', ownerUid: 'employee-a', name: 'Fixture anónimo' })
+    await setDoc(doc(db, tenant('alpha', 'pilotDocuments', 'private-doc')), { companyId: 'alpha', ownerUid: 'employee-a', paragraphs: ['Solo prueba'] })
+    await setDoc(doc(db, tenant('alpha', 'members', 'limited-reader')), { companyId: 'alpha', uid: 'limited-reader', role: 'GH', status: 'active', allowedAreas: ['events'] })
+  })
+  await assertSucceeds(getDoc(doc(client('employee-a'), tenant('alpha', 'pilotCases', 'private-case'))))
+  await assertSucceeds(getDoc(doc(client('gh-a'), tenant('alpha', 'pilotDocuments', 'private-doc'))))
+  await assertSucceeds(getDoc(doc(client('manager-a'), tenant('alpha', 'pilotCases', 'private-case'))))
+  await assertFails(getDoc(doc(client('employee-a2'), tenant('alpha', 'pilotCases', 'private-case'))))
+  await assertFails(getDoc(doc(client('manager-a'), tenant('alpha', 'pilotDocuments', 'private-doc'))))
+  await assertFails(getDoc(doc(client('limited-reader'), tenant('alpha', 'pilotCases', 'private-case'))))
+})
+
 test('empleado solo lee su ficha y hechos; no ve otras personas ni otro tenant', async () => {
   const db = client('employee-a')
   await assertSucceeds(getDoc(doc(db, tenant('alpha', 'people', 'employee-a'))))
@@ -116,7 +131,9 @@ test('hechos de jornada y auditoría no se escriben desde cliente; lecturas resp
   await assertSucceeds(getDoc(doc(employee, tenant('alpha', 'events', 'record-demo'))))
   await assertSucceeds(getDoc(doc(employee, tenant('alpha', 'anomalies', 'record-demo'))))
   await assertFails(getDoc(doc(employee, tenant('beta', 'events', 'record-demo'))))
-  await assertFails(getDoc(doc(employee, tenant('alpha', 'payments', 'record-demo'))))
+  await assertSucceeds(getDoc(doc(employee, tenant('alpha', 'payments', 'record-demo'))))
+  await assertFails(getDoc(doc(client('employee-a2'), tenant('alpha', 'payments', 'record-demo'))))
+  await assertFails(getDoc(doc(employee, tenant('beta', 'payments', 'record-demo'))))
   await assertFails(getDoc(doc(client('supervisor-a'), tenant('alpha', 'payments', 'record-demo'))))
   await assertSucceeds(getDoc(doc(client('gh-a'), tenant('alpha', 'payments', 'record-demo'))))
   await assertFails(getDoc(doc(client('gh-b'), tenant('alpha', 'settlements', 'record-demo'))))

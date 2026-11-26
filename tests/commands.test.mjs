@@ -13,6 +13,42 @@ const at = '2026-11-26T13:00:00.000Z'
 const actor = { uid: 'employee-a', role: 'Empleado', companyId: 'alpha' }
 const gh = { uid: 'gh-a', role: 'GH', companyId: 'alpha' }
 
+test('un reintento no recupera el resultado de otro actor o comando', async () => {
+  const companyId = `retry-${crypto.randomUUID()}`
+  const staff = { uid: 'staff', role: 'GH', companyId }
+  const worker = { uid: 'worker', role: 'Empleado', companyId }
+  for (const actor of [staff, worker]) await db.doc(`tenants/${companyId}/members/${actor.uid}`).set({ ...actor, status: 'active' })
+  const payload = { companyId, eventId: 'shared-event', key: 'fixture', value: { label: 'Datos sintéticos' } }
+  await runCommand(db, () => at, staff, 'config', payload)
+  await assert.rejects(runCommand(db, () => at, worker, 'consent', { ...payload, policyVersion: 'demo-v1' }), /otro actor|otro comando/i)
+})
+
+test('empleado declara incapacidad propia como pendiente sin decidir efectos económicos', async () => {
+  const worker = { uid: 'absence-worker', role: 'Empleado', companyId: 'alpha' }
+  await path('members', worker.uid).set({ ...worker, status: 'active' })
+  const result = await runCommand(db, () => at, worker, 'absence', { companyId: 'alpha', eventId: 'absence-test', kind: 'Incapacidad', validFrom: '2026-11-26', validTo: '2026-11-27', reason: 'Soporte pendiente de revisión' })
+  assert.equal(result.ownerUid, worker.uid)
+  assert.equal(result.state, 'Pendiente de revisión')
+  const reviewer = { uid: 'absence-gh', role: 'GH', companyId: 'alpha' }
+  await path('members', reviewer.uid).set({ ...reviewer, status: 'active' })
+  const decision = await runCommand(db, () => at, reviewer, 'reviewAbsence', { companyId: 'alpha', eventId: 'absence-reviewed', targetId: result.id, reason: 'Soporte de prueba revisado', outcome: 'Confirmada' })
+  assert.equal(decision.outcome, 'Confirmada')
+  await assert.rejects(runCommand(db, () => at, worker, 'absence', { companyId: 'alpha', eventId: 'absence-other', ownerUid: 'another', kind: 'Incapacidad', validFrom: '2026-11-26', validTo: '2026-11-27', reason: 'Ajena' }), /propia/i)
+})
+
+test('perfiles: gerencia define alcance, empleado no escala y perfil limitado no ejecuta otros comandos', async () => {
+  const manager = { uid: 'profile-manager', role: 'Gerencia', companyId: 'alpha' }
+  const worker = { uid: 'profile-worker', role: 'Empleado', companyId: 'alpha' }
+  for (const who of [manager, worker]) await path('members', who.uid).set({ ...who, status: 'active' })
+  const payload = { companyId: 'alpha', eventId: 'profile-create', id: 'consulta', label: 'Consulta de asistencia', baseRole: 'GH', commands: ['report'], areas: ['events', 'anomalies'] }
+  await assert.rejects(runCommand(db, () => at, worker, 'saveProfile', payload), /autorización/i)
+  await runCommand(db, () => at, manager, 'saveProfile', payload)
+  await runCommand(db, () => at, manager, 'assignProfile', { companyId: 'alpha', eventId: 'profile-assign', targetUid: worker.uid, profileId: 'consulta' })
+  const limited = { ...worker, role: 'GH' }
+  await assert.rejects(runCommand(db, () => at, limited, 'payment', { companyId: 'alpha', eventId: 'forbidden-pay', amountCop: 100 }), /alcance/i)
+  await assert.rejects(runCommand(db, () => at, manager, 'assignProfile', { companyId: 'alpha', eventId: 'self-assign', targetUid: manager.uid, profileId: 'consulta' }), /propio/i)
+})
+
 test('comandos locales: idempotencia, secuencia, tenant, aprobación propia y auditoría', async () => {
   await path('members', 'employee-a').set({ uid: 'employee-a', role: 'Empleado', companyId: 'alpha', status: 'active' })
   await path('members', 'gh-a').set({ uid: 'gh-a', role: 'GH', companyId: 'alpha', status: 'active' })

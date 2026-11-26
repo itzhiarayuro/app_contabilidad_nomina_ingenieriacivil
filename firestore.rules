@@ -21,6 +21,10 @@ service cloud.firestore {
     function isStaff(companyId) {
       return hasRole(companyId, ['Supervisor', 'GH', 'Gerencia']);
     }
+    function canReadArea(companyId, area) {
+      return signedIn() && (!('allowedAreas' in membership(companyId).data)
+        || area in membership(companyId).data.allowedAreas);
+    }
     match /platformAdmins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid && resource.data.active == true;
       allow list, write: if false;
@@ -39,67 +43,73 @@ service cloud.firestore {
         allow list, write: if false;
       }
       match /people/{personId} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'people')
           && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia']));
         allow write: if false;
       }
       match /operationalFacts/{factId} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'operationalFacts')
           && (isOwner(companyId, resource.data.ownerUid) || isStaff(companyId));
         allow write: if false;
       }
       match /compensation/{recordId} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'compensation')
           && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia']));
         allow write: if false;
       }
       match /medical/{recordId} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'medical')
           && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH']));
         allow write: if false;
       }
       match /events/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'events')
           && (isOwner(companyId, resource.data.ownerUid) || isStaff(companyId));
         allow write: if false;
       }
       match /anomalies/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'anomalies')
           && (isOwner(companyId, resource.data.ownerUid) || isStaff(companyId));
         allow write: if false;
       }
       match /consents/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'consents')
           && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH']));
         allow write: if false;
       }
       match /decisions/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'decisions')
           && hasRole(companyId, ['GH', 'Gerencia']);
         allow write: if false;
       }
       match /payments/{id} {
-        allow get, list: if resource.data.companyId == companyId
-          && hasRole(companyId, ['GH', 'Gerencia']);
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'payments')
+          && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia']));
         allow write: if false;
       }
       match /settlements/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'settlements')
           && hasRole(companyId, ['GH', 'Gerencia']);
         allow write: if false;
       }
       match /settings/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'settings')
           && hasRole(companyId, ['GH', 'Gerencia']);
         allow write: if false;
       }
+      match /settings/brand {
+        allow get: if hasRole(companyId, ['Empleado', 'GH', 'Gerencia']) && canReadArea(companyId, 'settings');
+      }
       match /{area}/{id} {
-        allow get, list: if resource.data.companyId == companyId
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, area)
           && (
             (area in ['contracts', 'schedules', 'calculationRuns', 'obligations', 'openingBalances', 'projectAssignments']
               && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia'])))
             || (area in ['sites', 'projects'] && isStaff(companyId))
             || (area in ['imports', 'versions'] && hasRole(companyId, ['GH', 'Gerencia']))
+            || (area == 'pilotCases' && (isOwner(companyId, resource.data.ownerUid) || hasRole(companyId, ['GH', 'Gerencia'])))
+            || (area == 'pilotDocuments' && hasRole(companyId, ['GH']))
+            || (area == 'roleProfiles' && hasRole(companyId, ['Gerencia']))
           );
         allow write: if false;
       }

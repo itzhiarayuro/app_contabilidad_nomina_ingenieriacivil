@@ -2,10 +2,17 @@ import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import vm from 'node:vm'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'node:net'
 
-const port = 4179
+const reservation = createServer()
+await new Promise(resolvePort => reservation.listen(0, '127.0.0.1', resolvePort))
+const port = reservation.address().port
+await new Promise(resolveClose => reservation.close(resolveClose))
 const base = `http://127.0.0.1:${port}`
-const server = spawn('npm', ['run', 'preview', '-w', '@factory/web', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
+const webRoot = fileURLToPath(new URL('../apps/web', import.meta.url))
+const server = spawn(process.execPath, [resolve(webRoot, '../../node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: webRoot, stdio: 'ignore' })
 
 async function get(path) {
   const response = await fetch(`${base}${path}`)
@@ -16,6 +23,7 @@ async function get(path) {
 try {
   let ready = false
   for (let attempt = 0; attempt < 40; attempt++) {
+    if (server.exitCode !== null) throw new Error('El servidor temporal de preview no pudo iniciar')
     try {
       await get('/')
       ready = true
@@ -31,7 +39,7 @@ try {
   const script = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   assert.ok(script, 'bundle JavaScript de la UI')
   const bundle = await (await get(script)).text()
-  assert.match(bundle, /Datos ficticios y anónimos/)
+  assert.match(bundle, /login-form/)
   const manifest = await (await get('/manifest.webmanifest')).json()
   assert.equal(manifest.display, 'standalone')
   assert.equal(manifest.start_url, '/')

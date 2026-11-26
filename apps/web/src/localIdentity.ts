@@ -16,9 +16,13 @@ export async function inspectLocalIdentity(companyId: string, email: string, pas
   const credential = await signInWithEmailAndPassword(auth, email, password)
   const uid = credential.user.uid
   let role: string | null = null
+  let profile: { profileName?: string; allowedAreas?: string[]; allowedCommands?: string[] } = {}
   try {
     const membership = await getDoc(doc(db, 'tenants', companyId, 'members', uid))
-    if (membership.exists()) role = membership.data().role as string
+    if (membership.exists() && membership.data().status === 'active') {
+      role = membership.data().role as string
+      profile = membership.data()
+    }
   } catch {
     // Invitados todavía no tienen membresía y no pueden consultar esa ruta.
   }
@@ -30,7 +34,8 @@ export async function inspectLocalIdentity(companyId: string, email: string, pas
       // Ausencia o denegación tienen el mismo resultado público.
     }
   }
-  return { uid, role, invitation }
+  const brand = role && (!profile.allowedAreas || profile.allowedAreas.includes('settings')) ? await getDoc(doc(db, 'tenants', companyId, 'settings', 'brand')) : null
+  return { uid, role, invitation, profileName: profile.profileName, allowedAreas: profile.allowedAreas, allowedCommands: profile.allowedCommands, brand: brand?.exists() ? brand.data().value : undefined }
 }
 
 export async function leaveLocalIdentity() {
@@ -52,8 +57,8 @@ export async function localCommand(command: string, payload: Record<string, unkn
 
 export async function localRead(companyId: string, role: string, uid: string, area: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(companyId) || !/^[a-zA-Z0-9-]{1,80}$/.test(uid)) throw new Error('ID inválido')
-  const allowed = ['events', 'anomalies', 'consents', 'decisions', 'payments', 'settlements', 'settings', 'operationalFacts', 'people', 'contracts', 'schedules', 'sites', 'projects', 'projectAssignments', 'calculationRuns', 'imports', 'obligations']
-  if (!allowed.includes(area)) return []
+  const allowed = ['events', 'anomalies', 'consents', 'decisions', 'payments', 'settlements', 'settings', 'operationalFacts', 'people', 'contracts', 'schedules', 'sites', 'projects', 'projectAssignments', 'calculationRuns', 'imports', 'obligations', 'pilotCases', 'pilotDocuments', 'roleProfiles']
+  if (!allowed.includes(area) && area !== 'medical') return []
   const collectionRef = collection(db, 'tenants', companyId, area)
   const own = role === 'Empleado'
   const snapshots = await getDocs(own ? query(collectionRef, where('companyId', '==', companyId), where('ownerUid', '==', uid)) : query(collectionRef, where('companyId', '==', companyId)))

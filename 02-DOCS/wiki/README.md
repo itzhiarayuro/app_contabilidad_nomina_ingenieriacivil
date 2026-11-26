@@ -1,5 +1,7 @@
 # Wiki del sistema de asistencia y costos laborales
 
+**Estado vigente:** [experiencia operativa y expediente local](UX-Y-EXPEDIENTE-LOCAL.md). La aplicación autenticada reemplaza la demo duplicada, permite cuatro marcaciones y consulta el caso privado importado. La matriz de cortes anteriores describe el alcance del motor; los cambios de UI, perfiles y fuentes de esta iteración prevalecen sobre descripciones históricas de una demo sin datos.
+
 El [SPEC de lógica de negocio](SPEC.md) es la fuente funcional versionada. Los documentos reales del piloto se conservan fuera de Git y nunca sustituyen una regla aprobada. El [primer corte implementado](IMPLEMENTACION-CORTE-01.md) es una demo local PWA sin servicios ni datos laborales.
 
 El [corte 02](IMPLEMENTACION-CORTE-02.md) incorpora reglas de aislamiento probadas en Auth/Firestore Emulator. La interfaz sigue siendo una demo sin inicio de sesión efectivo.

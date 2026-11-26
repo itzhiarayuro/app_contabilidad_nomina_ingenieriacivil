@@ -4,18 +4,8 @@ import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { projectRun, projectSettlement } from '../shared/calculation.mjs'
 import { createHash } from 'node:crypto'
+import { commandRoles as roles, profileAreas } from '../shared/access.mjs'
 
-const roles = {
-  consent: ['Empleado'], punch: ['Empleado'], correction: ['Empleado', 'Supervisor', 'GH', 'Gerencia'],
-  resolve: ['Supervisor', 'GH', 'Gerencia'], config: ['GH', 'Gerencia'],
-  extras: ['Gerencia'], payment: ['GH', 'Gerencia'], draft: ['GH'], approve: ['GH'], reverse: ['GH'],
-  import: ['GH'], confirmImport: ['GH'], brand: ['Gerencia'],
-  upsertPerson: ['GH'], upsertContract: ['GH'], upsertSchedule: ['GH'],
-  upsertSite: ['GH', 'Gerencia'], upsertProject: ['GH', 'Gerencia'],
-  assignProject: ['GH', 'Gerencia'],
-  archiveEntity: ['GH', 'Gerencia'],
-  calculateRun: ['GH', 'Gerencia'], report: ['GH', 'Gerencia'],
-}
 const idPattern = /^[a-zA-Z0-9-]{1,100}$/
 const requireText = (value, label) => {
   if (typeof value !== 'string' || !value.trim() || value.length > 500) throw new Error(`${label} obligatorio`)
@@ -49,14 +39,64 @@ export async function runCommand(db, clock, actor, command, payload) {
   const company = payload.companyId
   const membership = (await doc(db, company, 'members', actor.uid).get()).data()
   if (!membership || membership.uid !== actor.uid || membership.companyId !== company || membership.status !== 'active' || membership.role !== actor.role || !roles[command].includes(actor.role)) throw new Error('Rol sin autorización')
+  if (membership.allowedCommands && !membership.allowedCommands.includes(command)) throw new Error('Comando fuera del alcance del perfil')
+  if (membership.allowedAreas && command === 'report') {
+    const required = { attendance: ['events'], extras: ['obligations', 'payments'], projectCosts: ['projectAssignments', 'calculationRuns'], evidence: profileAreas }
+    if (!required[payload.type]?.every(area => membership.allowedAreas.includes(area))) throw new Error('Reporte fuera del alcance del perfil')
+  }
   const now = clock()
   if (!Number.isFinite(Date.parse(now))) throw new Error('Reloj explícito inválido')
   const audit = doc(db, company, 'audit', payload.eventId)
   return db.runTransaction(async tx => {
     const previous = await tx.get(audit)
-    if (previous.exists) return previous.data().result
+    if (previous.exists) {
+      if (previous.data().actorUid !== actor.uid || previous.data().command !== command) throw new Error('Identificador utilizado por otro actor u otro comando')
+      return previous.data().result
+    }
     let result
-    if (command === 'archiveEntity') {
+    if (command === 'absence') {
+      if (!['Incapacidad', 'Permiso', 'Vacaciones'].includes(payload.kind)) throw new Error('Tipo de novedad inválido')
+      date(payload.validFrom); date(payload.validTo); requireText(payload.reason, 'Referencia del soporte')
+      if (payload.validTo < payload.validFrom) throw new Error('Fechas inválidas')
+      if (actor.role === 'Empleado' && payload.ownerUid && payload.ownerUid !== actor.uid) throw new Error('Solo puedes declarar una novedad propia')
+      const ownerUid = actor.role === 'Empleado' ? actor.uid : payload.ownerUid
+      if (!idPattern.test(ownerUid ?? '') || !(await tx.get(doc(db, company, 'members', ownerUid))).exists) throw new Error('Cuenta inválida')
+      result = { id: payload.eventId, companyId: company, ownerUid, kind: payload.kind, validFrom: payload.validFrom, validTo: payload.validTo, reason: payload.reason, state: 'Pendiente de revisión', actorUid: actor.uid, createdAt: now }
+      tx.create(doc(db, company, 'medical', payload.eventId), result)
+    } else if (command === 'reviewAbsence') {
+      requireText(payload.reason, 'Justificación')
+      if (!idPattern.test(payload.targetId ?? '') || !['Confirmada', 'Requiere soporte'].includes(payload.outcome)) throw new Error('Revisión inválida')
+      const target = await tx.get(doc(db, company, 'medical', payload.targetId))
+      if (!target.exists || target.data().actorUid === actor.uid) throw new Error('Novedad inexistente o revisión propia')
+      result = { id: payload.eventId, targetId: payload.targetId, companyId: company, ownerUid: target.data().ownerUid, outcome: payload.outcome, reason: payload.reason, actorUid: actor.uid, at: now }
+      tx.create(doc(db, company, 'medicalReviews', result.id), result)
+      tx.update(target.ref, { state: payload.outcome, decisionId: result.id })
+    } else if (command === 'saveProfile') {
+      if (!idPattern.test(payload.id ?? '') || !['Empleado', 'GH', 'Gerencia'].includes(payload.baseRole)) throw new Error('Perfil inválido')
+      requireText(payload.label, 'Nombre del perfil')
+      if (!Array.isArray(payload.commands) || !Array.isArray(payload.areas) || payload.commands.some(name => !roles[name]?.includes(payload.baseRole)) || payload.areas.some(area => !profileAreas.includes(area))) throw new Error('Alcances inválidos')
+      result = { id: payload.id, companyId: company, label: payload.label.trim(), baseRole: payload.baseRole, commands: [...new Set(payload.commands)], areas: [...new Set(payload.areas)], actorUid: actor.uid, updatedAt: now }
+      tx.set(doc(db, company, 'roleProfiles', payload.id), result)
+    } else if (command === 'assignProfile') {
+      if (payload.targetUid === actor.uid) throw new Error('No puedes cambiar tu propio perfil')
+      if (!idPattern.test(payload.targetUid ?? '') || !idPattern.test(payload.profileId ?? '')) throw new Error('Asignación inválida')
+      const profile = await tx.get(doc(db, company, 'roleProfiles', payload.profileId))
+      const target = await tx.get(doc(db, company, 'members', payload.targetUid))
+      if (!profile.exists || !target.exists || target.data().companyId !== company) throw new Error('Cuenta o perfil inexistente')
+      const definition = profile.data()
+      tx.update(target.ref, { role: definition.baseRole, profileId: definition.id, profileName: definition.label, allowedCommands: definition.commands, allowedAreas: definition.areas })
+      result = { assigned: true, targetUid: payload.targetUid, profileId: definition.id }
+    } else if (command === 'listAccounts') {
+      result = (await records(tx, db, company, 'members')).filter(member => member.role !== 'Supervisor').map(member => ({ id: member.uid, role: member.role, label: member.label ?? member.role, profileName: member.profileName ?? null }))
+    } else if (command === 'pilotPayroll') {
+      cop(payload.salaryCop); requireText(payload.source, 'Fuente salarial')
+      if (!payload.salaryCop || !idPattern.test(payload.caseId ?? '')) throw new Error('Base salarial inválida')
+      const target = await tx.get(doc(db, company, 'pilotCases', payload.caseId))
+      if (!target.exists) throw new Error('Caso inexistente')
+      date(payload.validFrom)
+      result = { salaryCop: payload.salaryCop, source: payload.source, validFrom: payload.validFrom, actorUid: actor.uid, at: now, paidCop: target.data().payroll.paidCop ?? null }
+      tx.update(target.ref, { payroll: result })
+    } else if (command === 'archiveEntity') {
       if (!['people', 'contracts', 'schedules', 'sites', 'projects'].includes(payload.area) || !idPattern.test(payload.id ?? '')) throw new Error('Entidad inválida')
       if (['people', 'contracts', 'schedules'].includes(payload.area) && actor.role !== 'GH') throw new Error('Rol sin autorización')
       date(payload.validFrom); requireText(payload.reason, 'Justificación')
@@ -135,7 +175,7 @@ export async function runCommand(db, clock, actor, command, payload) {
       const state = await tx.get(stateRef)
       const prev = state.exists ? state.data().last : 'DEPARTURE'
       const expected = { DEPARTURE: 'ARRIVAL', ARRIVAL: 'LUNCH_OUT', LUNCH_OUT: 'LUNCH_IN', LUNCH_IN: 'DEPARTURE' }[prev]
-      const invalidSequence = payload.type !== expected && !(prev === 'ARRIVAL' && payload.type === 'DEPARTURE')
+      const invalidSequence = payload.type !== expected && !(prev === 'ARRIVAL' && payload.type === 'DEPARTURE') && !(prev === 'LUNCH_OUT' && payload.type === 'DEPARTURE')
       if (invalidSequence && payload.type !== 'ARRIVAL') {
         result = { id: payload.eventId, companyId: company, ownerUid: actor.uid, type: payload.type, clientAt: payload.clientAt, receivedAt: now, shiftId: state.data()?.shiftId ?? payload.eventId, exceptional: true }
         tx.create(doc(db, company, 'events', result.id), result)
@@ -144,7 +184,7 @@ export async function runCommand(db, clock, actor, command, payload) {
         result = { id: payload.eventId, companyId: company, ownerUid: actor.uid, contractId: activeContracts.at(-1)?.entityId ?? null, type: payload.type, clientAt: payload.clientAt, receivedAt: now, shiftId: payload.type === 'ARRIVAL' ? payload.eventId : state.data().shiftId, locationState: payload.locationState ?? 'Ubicación no verificable', offline: Boolean(payload.offline) }
         tx.create(doc(db, company, 'events', result.id), result)
         tx.set(stateRef, { companyId: company, ownerUid: actor.uid, last: payload.type, shiftId: result.shiftId })
-        for (const kind of [result.offline && 'Offline', result.locationState !== 'Dentro de sede' && result.locationState, prev !== 'DEPARTURE' && payload.type === 'ARRIVAL' && 'Jornada sin cerrar', restDay && !authorizations.length && 'Festivo sin autorización', incapacity && 'Conflicto incapacidad/trabajo'].filter(Boolean)) {
+        for (const kind of [result.offline && 'Offline', result.locationState !== 'Dentro de sede' && result.locationState, prev === 'ARRIVAL' && payload.type === 'DEPARTURE' && 'Jornada sin almuerzo registrado', prev === 'LUNCH_OUT' && payload.type === 'DEPARTURE' && 'Salida definitiva desde almuerzo', prev !== 'DEPARTURE' && payload.type === 'ARRIVAL' && 'Jornada sin cerrar', restDay && !authorizations.length && 'Festivo sin autorización', incapacity && 'Conflicto incapacidad/trabajo'].filter(Boolean)) {
           tx.create(doc(db, company, 'anomalies', `${result.id}-${String(kind).normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-zA-Z0-9-]/g, '-')}`), { companyId: company, ownerUid: actor.uid, eventId: result.id, kind, state: 'Abierta', actorUid: actor.uid, createdAt: now })
         }
       }
@@ -178,6 +218,11 @@ export async function runCommand(db, clock, actor, command, payload) {
       tx.update(doc(db, company, 'anomalies', payload.targetId), { state: payload.outcome })
     } else if (command === 'config' || command === 'brand') {
       if (!idPattern.test(payload.key ?? '') || typeof payload.value !== 'object' || !payload.value) throw new Error('Configuración inválida')
+      if (command === 'brand') {
+        if (payload.key !== 'brand') throw new Error('Clave de marca inválida')
+        requireText(payload.value.name, 'Nombre de marca')
+        for (const key of ['primary', 'accent']) if (payload.value[key] && !/^#[0-9a-f]{6}$/i.test(payload.value[key])) throw new Error('Color inválido')
+      }
       if (command === 'config' && payload.key === 'laborRule') {
         date(payload.validFrom)
         if (![payload.value.divisor, payload.value.extraDayPercent, payload.value.extraNightPercent].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1000) || payload.value.divisor < 1) throw new Error('Regla y porcentajes inválidos')
@@ -226,7 +271,7 @@ export async function runCommand(db, clock, actor, command, payload) {
       const paymentState = await tx.get(balanceRef)
       const paidCop = (paymentState.exists ? paymentState.data().paidCop : 0) + payload.amountCop
       if (!Number.isSafeInteger(paidCop) || paidCop > obligation.data().amountCop) throw new Error('Pago supera saldo de obligación')
-      result = { id: payload.eventId, obligationId: payload.obligationId, amountCop: payload.amountCop, actorUid: actor.uid, at: now }
+      result = { id: payload.eventId, obligationId: payload.obligationId, amountCop: payload.amountCop, ownerUid: obligation.data().ownerUid ?? null, actorUid: actor.uid, at: now }
       tx.create(doc(db, company, 'payments', result.id), { ...result, companyId: company })
       tx.set(balanceRef, { companyId: company, paidCop })
     } else if (command === 'import') {
@@ -315,7 +360,8 @@ export function startLocalServer(port = 8787, clock = () => new Date().toISOStri
   const app = initializeApp({ projectId: 'demo-identity-corte-02' })
   const db = getFirestore(app)
   return createServer(async (request, response) => {
-    response.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173')
+    const origin = request.headers.origin
+    response.setHeader('Access-Control-Allow-Origin', ['http://localhost:5173', 'http://127.0.0.1:5173'].includes(origin) ? origin : 'http://localhost:5173')
     response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
     response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
     if (request.method === 'OPTIONS') { response.writeHead(204).end(); return }
