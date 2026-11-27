@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildPilotCase } from '../shared/pilot.mjs'
+import { buildReconciledCase } from '../shared/reconciliation.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -46,4 +47,25 @@ test('celdas sin caché y bloques incompletos quedan como pendientes, no ausenci
   assert.equal(day.excelExtraMinutes, null)
   assert.equal(day.differenceMinutes, null)
   assert.ok(day.flags.includes('Bloque incompleto'))
+})
+
+test('concilia control y huellero por fecha sin convertir ausencia de fuente en cero', () => {
+  const cell = value => ({ value, formula: null })
+  const control = { sources: [{ id: 'control', name: 'control.xlsx', sha256: 'a', format: '.xlsx' }], sheets: [{ name: 'MARZO', sourceId: 'control', cells: {
+    C3: cell('Persona sintética'), B7: cell(2026), C9: cell('MARZO'), B14: cell(18), C14: cell('O'), D14: cell(8 / 24), E14: cell(12 / 24), G14: cell(13 / 24), H14: cell(17 / 24), J14: cell(8 / 24), L14: cell(0),
+    B15: cell(19), C15: cell('C'), J15: cell(0), L15: cell(-8 / 24),
+  }}] }
+  const clock = { sources: [{ id: 'clock', name: 'reloj.xls', sha256: 'b', format: '.xls' }], sheets: [{ name: 'Sheet', sourceId: 'clock', cells: {
+    B2: cell('Persona sintética'), C2: cell('18/03/2026 8:02:00'), D2: cell('Entrada'),
+    B3: cell('Persona sintética'), C3: cell('18/03/2026 17:04:00'), D3: cell('Salida'),
+    B4: cell('Persona sintética'), C4: cell('20/03/2026 8:00:00'), D4: cell('Entrada'),
+  }}] }
+  const result = buildReconciledCase({ control, clock, scans: [{ id: 'scan', name: 'planillas.pdf', sha256: 'c', format: '.pdf', pages: 12, months: ['2026-03'] }] })
+  assert.equal(result.name, 'Persona sintética')
+  assert.equal(result.days.find(day => day.date === '2026-03-18').clockPunches.length, 2)
+  assert.ok(result.days.find(day => day.date === '2026-03-20').flags.includes('Huellero sin fila equivalente en el control'))
+  assert.equal(result.compensatoryEntries[0].date, '2026-03-19')
+  assert.equal(result.compensatoryEntries[0].minutes, null)
+  assert.equal(result.compensatoryEntries[0].state, 'Pendiente de cuantificar')
+  assert.equal(result.payroll.salaryCop, null)
 })

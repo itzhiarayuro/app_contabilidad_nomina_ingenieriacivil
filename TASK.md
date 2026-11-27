@@ -1,5 +1,35 @@
 # Contrato de tarea: SRS para revisión de Gerencia
 
+## Ampliación: conciliación multifuente para evaluar la herramienta (26 de noviembre de 2026)
+
+**Rama:** `feature/ux-piloto-local`. **Datos:** exclusivamente emuladores y archivos privados ignorados; el expediente histórico permanece y el nuevo caso se incorpora de forma independiente.
+
+### Resultado observable
+
+Gestión Humana puede contrastar por persona el huellero, las planillas manuales y el control consolidado, identificar jornadas o marcas ausentes sin confundir ausencia de evidencia con ausencia laboral, y registrar tiempos compensatorios como movimientos trazables. La herramienta no decide por sí sola si un tiempo se paga o compensa.
+
+### Fronteras públicas de prueba
+
+1. **Dominio de conciliación:** recibe registros normalizados con origen, persona y fecha; produce cobertura, coincidencias, diferencias, faltantes documentales, posibles duplicados y un saldo compensatorio sin mezclar personas ni periodos.
+2. **Expediente UI:** conserva el expediente histórico, permite seleccionar el nuevo caso y muestra por jornada la evidencia de cada fuente, el nivel de certeza y los compensatorios por separado.
+3. **Importación privada:** procesa los formatos realmente encontrados, genera identificadores estables y puede repetirse sin duplicar casos ni reemplazar decisiones manuales existentes.
+4. **Privacidad:** `docs/documentacion_anexa_2/` queda ignorado por Git y bloqueado por Vite; nombres, documentos y resultados privados no aparecen en fixtures, bundle ni logs.
+
+### Criterios de aceptación
+
+1. El huellero, las planillas y el Excel se conservan como fuentes distintas; cada dato presentado enlaza archivo, página/hoja/fila y fecha cuando el formato lo permita.
+2. Una diferencia se clasifica como observada, ambigua o pendiente; no se inventan marcas ni se presume incumplimiento.
+3. Los tiempos compensatorios registran fecha de causación, minutos, movimiento de crédito/débito, motivo, fuente y estado; no compensan automáticamente horas pagables.
+4. El expediente anterior sigue disponible y sin pérdida de salario, argumentos o decisiones locales ya guardadas.
+5. Primero falla una prueba pública por cada corte vertical y luego pasa con la implementación mínima.
+6. La interfaz real se valida en escritorio y móvil, además de `npm run test:factory`.
+
+### Fuera de alcance
+
+Dictamen jurídico, aprobación automática de horas extra, modificación de los documentos fuente, nómina oficial, banco, PILA o despliegue cloud.
+
+---
+
 **Fecha:** 24 de noviembre de 2026  
 **Rama:** `feature/srs-gerencia-2026`  
 **Alcance:** documentación. No se implementa código ni se procesan datos laborales reales.

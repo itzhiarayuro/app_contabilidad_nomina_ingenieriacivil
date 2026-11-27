@@ -18,6 +18,8 @@ Ese único comando inicia o reutiliza los servicios e imprime los accesos vigent
 
 Si `docs/documentacion_anexa/` contiene el Excel privado, el arranque precarga el expediente en `alpha`, enlazado a la cuenta local `empleado-alpha`. Se conserva el origen de cada fila, sus fórmulas y los argumentos del análisis aportado. Los importes sin fuente permanecen pendientes. Para repetir únicamente esa importación: `npm run seed:pilot`. La reimportación no reemplaza la base salarial documentada desde la app.
 
+Si `docs/documentacion_anexa_2/` contiene el huellero `.xls` y el control `.xlsx`, el mismo arranque agrega una conciliación multifuente independiente y conserva el expediente anterior. Gestión Humana y Gerencia pueden escoger la persona en **Expediente**, revisar marcas crudas, cobertura de planillas y compensatorios pendientes. Para repetir solo esta carga: `npm run seed:reconciliation`. Se requiere LibreOffice local para convertir temporalmente el formato histórico `.xls`; ningún original se modifica.
+
 La base de emuladores se exporta al cerrar ordenadamente con Ctrl+C a `private-data/emulator-runtime/` y se recupera al arrancar. Esperar el mensaje de exportación terminada antes de cerrar la terminal. Esta carpeta está ignorada por Git y bloqueada por Vite. Un cierre forzado del equipo puede perder cambios posteriores al último respaldo.
 
 Los comandos `npm run emulators`, `npm run seed:local`, `npm run server:local` y `npm run dev` se conservan únicamente para diagnóstico manual avanzado. No son necesarios para el uso local normal.

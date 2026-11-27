@@ -109,6 +109,10 @@ async function main() {
     if (existsSync(sourceDirectory) && readdirSync(sourceDirectory).some(name => name.endsWith('.xlsx'))) {
       await run('caso privado local', process.execPath, ['scripts/seed-pilot.mjs', sourceDirectory], { env: emulatorEnvironment })
     }
+    const reconciliationDirectory = resolve(root, 'docs/documentacion_anexa_2')
+    if (existsSync(reconciliationDirectory) && readdirSync(reconciliationDirectory).some(name => name.endsWith('.xls')) && readdirSync(reconciliationDirectory).some(name => name.endsWith('.xlsx'))) {
+      await run('conciliación privada local', process.execPath, ['scripts/seed-reconciliation.mjs', reconciliationDirectory], { env: emulatorEnvironment })
+    }
 
     if (!(await isPortOpen(8787))) {
       children.push(start('servidor de comandos', process.execPath, ['server/start.mjs'], { env: emulatorEnvironment }))

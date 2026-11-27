@@ -3,6 +3,18 @@ import { describe, expect, it, vi } from 'vitest'
 import Operations from './Operations'
 
 describe('recorridos observables con repositorio ficticio', () => {
+  it('GH conserva y selecciona expedientes independientes para conciliación', async () => {
+    const cases = [
+      { id: 'historical', name: 'Caso histórico', days: [], sources: [], payroll: { salaryCop: null, paidCop: null } },
+      { id: 'reconciled', name: 'Caso multifuente', method: 'multi-source-reconciliation-v1', days: [], sources: [], compensatoryEntries: [{ id: 'c1', date: '2026-09-07', minutes: null, state: 'Pendiente de cuantificar', sourceRef: 'SEPTIEMBRE!B28:O28' }], payroll: { salaryCop: null, paidCop: null } },
+    ]
+    render(<Operations companyId="alpha" role="GH" uid="gh-a" command={async name => name === 'listAccounts' ? [] : {}} read={async area => area === 'pilotCases' ? cases : []} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Expediente' }))
+    expect(await screen.findByRole('combobox', { name: 'Persona del expediente' })).toHaveValue('historical')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Persona del expediente' }), { target: { value: 'reconciled' } })
+    expect(await screen.findByRole('heading', { name: 'Caso multifuente' })).toBeVisible()
+    expect(screen.getByText('Pendiente de cuantificar')).toBeVisible()
+  })
   it('empleado consulta horas y pago sin mostrar un neto inexistente como cero', async () => {
     render(<Operations companyId="alpha" role="Empleado" uid="pay-worker" command={async () => ({})} read={async () => []} />)
     fireEvent.click(screen.getByRole('button', { name: 'Mi pago' }))
