@@ -22,7 +22,7 @@ export function isPortOpen(port) {
   })
 }
 
-export function waitForEmulatorReady(child, timeoutMs = 90000) {
+export function waitForEmulatorReady(child, timeoutMs = 180000) {
   return new Promise((resolveReady, rejectReady) => {
     let output = ''
     const finish = error => {
@@ -74,17 +74,18 @@ function run(label, command, args, options = {}) {
 
 async function main() {
   const children = []
+  let stopping = false
   const cleanup = async () => {
     await Promise.all(children.toReversed().map(child => new Promise(resolveStop => {
       if (child.exitCode !== null || child.signalCode !== null) { resolveStop(); return }
-      const timeout = setTimeout(resolveStop, 20000)
+      const timeout = setTimeout(() => { console.error('[local] El cierre tarda más de lo esperado. Conserva esta terminal abierta hasta que termine la exportación.'); }, 20000)
       child.once('exit', () => { clearTimeout(timeout); resolveStop() })
       child.kill('SIGTERM')
     })))
   }
-  const stop = async () => { console.log('\n[local] Cerrando servicios y guardando la base local…'); await cleanup(); process.exit(0) }
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  const stop = async () => { if (stopping) return; stopping = true; console.log('\n[local] Cerrando servicios y guardando la base local…'); await cleanup(); process.exit(0) }
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
 
   try {
     const [authOpen, firestoreOpen] = await Promise.all([isPortOpen(9099), isPortOpen(8080)])
@@ -92,10 +93,10 @@ async function main() {
     if (!authOpen) {
       const runtime = resolve(root, 'private-data/emulator-runtime')
       mkdirSync(resolve(root, 'private-data'), { recursive: true, mode: 0o700 })
-      const args = ['emulators:start', '--only', 'auth,firestore', '--project', 'demo-identity-corte-02', '--export-on-exit', runtime]
+      const args = ['scripts/firebase-local.cjs', 'emulators:start', '--only', 'auth,firestore', '--project', 'demo-identity-corte-02', '--export-on-exit', runtime]
       const importDirectory = resolve(process.env.LOCAL_EMULATOR_IMPORT ?? runtime)
       if (existsSync(resolve(importDirectory, 'firebase-export-metadata.json'))) args.push('--import', importDirectory)
-      const emulators = start('Auth + Firestore Emulator', resolve(root, 'node_modules/.bin/firebase'), args, { stdio: ['inherit', 'pipe', 'pipe'] })
+      const emulators = start('Auth + Firestore Emulator', process.execPath, args, { detached: true, stdio: ['inherit', 'pipe', 'pipe'] })
       emulators.stdout.pipe(process.stdout)
       emulators.stderr.pipe(process.stderr)
       children.push(emulators)
@@ -115,12 +116,12 @@ async function main() {
     }
 
     if (!(await isPortOpen(8787))) {
-      children.push(start('servidor de comandos', process.execPath, ['server/start.mjs'], { env: emulatorEnvironment }))
+      children.push(start('servidor de comandos', process.execPath, ['server/start.mjs'], { detached: true, env: emulatorEnvironment }))
       await waitForPorts([8787], 'Servidor de comandos')
     } else console.log('[local] Reutilizando servidor de comandos activo.')
 
     if (!(await isPortOpen(5173))) {
-      children.push(start('interfaz Vite', resolve(root, 'node_modules/.bin/vite'), ['--host', '127.0.0.1', '--port', '5173', '--strictPort'], { cwd: resolve(root, 'apps/web') }))
+      children.push(start('interfaz Vite', resolve(root, 'node_modules/.bin/vite'), ['--host', '127.0.0.1', '--port', '5173', '--strictPort'], { detached: true, cwd: resolve(root, 'apps/web') }))
       await waitForPorts([5173], 'Interfaz')
     } else console.log('[local] Reutilizando interfaz activa en 5173.')
 

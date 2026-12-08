@@ -23,6 +23,7 @@ test('seed local es repetible y conserva ocho identidades con membresía activa'
   const users = (await getAuth(app).listUsers(20)).users
   const seeded = users.filter(user => /^(empleado|supervisor|gh|gerencia)-(alpha|beta)@example\.invalid$/.test(user.email ?? ''))
   assert.equal(seeded.length, 8)
+  assert.equal(users.filter(user => /^(superadministrador|abogado)-(alpha|beta)@example\.invalid$/.test(user.email ?? '')).length, 4)
 
   for (const user of seeded) {
     const company = user.email?.includes('-alpha@') ? 'alpha' : 'beta'

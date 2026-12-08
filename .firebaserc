@@ -1,3 +1,6 @@
 {
-  "projects": { "default": "demo-identity-corte-02" }
+  "projects": {
+    "default": "demo-identity-corte-02",
+    "production": "appgheasy"
+  }
 }

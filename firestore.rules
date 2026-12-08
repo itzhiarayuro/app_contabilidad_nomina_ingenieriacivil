@@ -31,6 +31,10 @@ service cloud.firestore {
     }
     match /tenants/{companyId} {
       allow read, write: if false;
+      match /{area}/{recordId} {
+        allow get, list: if hasRole(companyId, ['Superadministrador']) && canReadArea(companyId, area)
+          && !(area in ['medical', 'pilotDocuments', 'emailBindings']);
+      }
       match /members/{uid} {
         allow get: if signedIn() && request.auth.uid == uid
           && resource.data.uid == uid && resource.data.companyId == companyId;
@@ -41,6 +45,9 @@ service cloud.firestore {
           && resource.data.email == request.auth.token.email
           && resource.data.status == 'pending';
         allow list, write: if false;
+      }
+      match /emailBindings/{email} {
+        allow read, write: if false;
       }
       match /people/{personId} {
         allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'people')
@@ -97,8 +104,17 @@ service cloud.firestore {
           && hasRole(companyId, ['GH', 'Gerencia']);
         allow write: if false;
       }
+      match /versions/{id} {
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'versions') && hasRole(companyId, ['GH', 'Gerencia', 'Abogado']);
+      }
+      match /ruleProposals/{id} {
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'versions') && hasRole(companyId, ['GH', 'Gerencia', 'Abogado']);
+      }
+      match /ruleReviews/{id} {
+        allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'versions') && hasRole(companyId, ['GH', 'Gerencia', 'Abogado']);
+      }
       match /settings/brand {
-        allow get: if hasRole(companyId, ['Empleado', 'GH', 'Gerencia']) && canReadArea(companyId, 'settings');
+        allow get: if hasRole(companyId, ['Empleado', 'GH', 'Gerencia', 'Abogado']) && canReadArea(companyId, 'settings');
       }
       match /{area}/{id} {
         allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, area)

@@ -24,6 +24,7 @@ test('integration/e2e HTTP: Auth → consentimiento → cuatro marcas → cálcu
   const employee = await signup('Empleado')
   const gh = await signup('GH')
   const reviewer = await signup('GH')
+  const lawyer = await signup('Abogado')
   let time = '2026-11-26T13:00:00.000Z'
   const server = startLocalServer(0, () => time)
   await new Promise(resolve => server.once('listening', resolve))
@@ -42,7 +43,8 @@ test('integration/e2e HTTP: Auth → consentimiento → cuatro marcas → cálcu
     await command(gh, 'upsertPerson', { id: 'anon-http', label: 'Fixture anónimo', ownerUid: employee.uid, validFrom: '2026-01-01' })
     await command(gh, 'upsertContract', { id: 'contract-http', personId: 'anon-http', salaryCop: 2100000, transportCop: 0, validFrom: '2026-01-01', validTo: '2026-11-26', mode: 'FIN_CONTRATO' })
     await command(gh, 'upsertSchedule', { id: 'schedule-http', contractId: 'contract-http', dailyMinutes: 420, weeklyMinutes: 2520, validFrom: '2026-01-01' })
-    await command(gh, 'config', { key: 'laborRule', validFrom: '2026-01-01', value: { divisor: 210, extraDayPercent: 25, extraNightPercent: 75 } })
+    const proposed = await command(gh, 'config', { key: 'laborRule', validFrom: '2026-11-26', value: { divisor: 210, extraDayPercent: 25, extraNightPercent: 75 }, reason: 'Fuente sintética' })
+    await command(lawyer, 'reviewRule', { proposalId: proposed.id, decision: 'approve', reason: 'Aprobación sintética' })
     await command(employee, 'consent', { policyVersion: 'demo-v1' })
     for (const [index, type] of ['ARRIVAL', 'LUNCH_OUT', 'LUNCH_IN', 'DEPARTURE'].entries()) {
       time = ['2026-11-26T13:00:00.000Z', '2026-11-26T17:00:00.000Z', '2026-11-26T18:00:00.000Z', '2026-11-26T22:00:00.000Z'][index]
@@ -50,7 +52,7 @@ test('integration/e2e HTTP: Auth → consentimiento → cuatro marcas → cálcu
     }
     const run = await command(gh, 'calculateRun', { contractId: 'contract-http' })
     assert.equal(run.amountCop, 12500)
-    const caseId = `${(await ref('events', 'http-6').get()).id}-Ubicacion-no-verificable`
+    const caseId = `${(await ref('events', 'http-7').get()).id}-Ubicacion-no-verificable`
     assert.equal((await ref('anomalies', caseId).get()).data().state, 'Abierta')
     await command(gh, 'resolve', { targetId: caseId, reason: 'Revisado en entorno ficticio', outcome: 'Resuelta' })
     const draft = await command(gh, 'draft', { contractId: 'contract-http' })

@@ -1,5 +1,53 @@
 # Contrato de tarea: SRS para revisión de Gerencia
 
+## Despliegue a producción en Firebase (`appgheasy.firebaseapp.com`) y vinculación por correo (7 de diciembre de 2026)
+
+**Rama:** `feature/entrega-local-reglas-auditoria`. **Proyecto Firebase:** `appgheasy` (`https://appgheasy.firebaseapp.com`). **Repositorio:** `https://github.com/itzhiarayuro/app_contabilidad_nomina_ingenieriacivil`.
+
+### Resultado observable
+
+La aplicación web se publica en Firebase Hosting (`appgheasy.firebaseapp.com`), conectada a Cloud Firestore y Firebase Authentication de `appgheasy`, con el backend de comandos publicado en Cloud Functions (`/api/**`) y todos los datos existentes de `alpha` cargados en Firestore. Cuando el administrador crea un usuario en Firebase Auth por correo electrónico (iniciando por `mekanalisis@gmail.com` como `Superadministrador`), al iniciar sesión por primera vez su `uid` se vincula automáticamente a su membresía y registros existentes (`people`, `pilotCases`, `operationalFacts`, etc.).
+
+### Criterios de aceptación
+
+1. `localIdentity.ts` soporta configuración de producción vía variables `VITE_FIREBASE_*` (sin emuladores y con persistencia local) y conserva el modo emulador loopback cuando no hay configuración cloud.
+2. El endpoint `/api/claim` (respaldado por `server/claim.mjs`) verifica el ID token de Firebase Auth y vincula automáticamente `tenants/{companyId}/emailBindings/{email}` al nuevo `uid` en `members/{uid}`, actualizando `ownerUid` de los registros asociados cuando corresponda.
+3. Cloud Functions (`functions/index.js`) expone `/api/command` y `/api/claim` usando la lógica de `server/commands.mjs` y `server/claim.mjs`, y `firebase.json` enruta `/api/**` y el SPA en Hosting.
+4. `scripts/seed-prod.mjs` migra los datos locales existentes de `alpha` a `appgheasy` Firestore y pre-registra `mekanalisis@gmail.com` como `Superadministrador`.
+5. Todas las pruebas unitarias, de seguridad y build pasan; la wiki documenta la arquitectura de producción y se abre PR hacia `main`.
+
+---
+
+## Entrega de liquidación de Jonathan con revisión manual de almuerzos (4 de diciembre de 2026)
+
+**Rama:** `feature/entrega-local-reglas-auditoria`. **Fronteras públicas ya acordadas:** cálculo puro de liquidación, comando autenticado de liquidación y pantalla de GH/Gerencia. **Datos:** pruebas sintéticas; el expediente privado y las marcaciones originales no se modifican.
+
+### Resultado observable
+
+GH abre la ficha de Jonathan, registra salario, fechas, auxilio, novedades y pagos con sus soportes, y obtiene un borrador por concepto y período. La app calcula con los datos aportados y señala cualquier faltante. Las nueve pausas de almuerzo sin marcas siguen pendientes para corrección manual del usuario y no se convierten en horas netas confirmadas.
+
+### Criterios de aceptación
+
+1. Un período que abarque solo el 28 de febrero cuenta un día; un cambio salarial vigente el día 31 no bloquea ni aumenta el total comercial de un mes completo.
+2. Un auxilio de transporte desconocido deja pendientes las bases que lo requieren, con motivo visible; un auxilio documentado como cero se admite sin confundirlo con dato faltante.
+3. Ningún salario ingresado hoy se aplica retroactivamente a horas o prestaciones sin fecha de vigencia y fuente documentada.
+4. El borrador distingue prestaciones calculables, extras pendientes por almuerzos y pagos previos sin soporte. No habilita un neto final ni cierre con datos incompletos.
+5. Prueba pública fallando antes de cada corrección del motor, luego pasando; validación del recorrido local sin mutar datos reales y actualización de la wiki.
+
+---
+
+## Cerrar almuerzos pendientes de Jonathan desde Personas → Horas (4 de diciembre de 2026)
+
+**Frontera pública:** fila pendiente del recálculo de Jonathan → formulario de corrección → comando `correctHours` y lectura de la semana recalculada.
+
+**Criterios de aceptación:** cada día de Jonathan con `Revisar almuerzo` ofrece una acción directa para registrar la salida y el regreso; el formulario muestra las cuatro horas para resolver también filas cuyo Excel guardó `00:00–00:00` antes del único bloque real. Requiere motivo y orden cronológico, conserva las marcas originales en el historial y no declara cerrado el día si continúa pendiente. Al guardar, vuelve a cargar la ficha y actualiza trabajado, extras, semana y comparación. No agrega este atajo a otras personas.
+
+## Corrección: columnas de Jonathan en Personas → Horas (4 de diciembre de 2026)
+
+**Frontera pública de prueba:** ficha de persona → pestaña Horas → selector del recálculo enlazado a su expediente histórico.
+
+**Criterios de aceptación:** al seleccionar el recálculo de Jonathan, la tabla muestra `Cálculo según Jhonatan`, `Cálculo app`, argumento/fuente, diferencia, conclusión y motivo por fecha usando el expediente histórico enlazado. La ficha de cualquier otra persona conserva la tabla general. La comparación debe funcionar aunque la respuesta del servidor omita el campo derivado `jonathanComparison`, siempre que incluya ambos expedientes y los argumentos de origen.
+
 ## Ampliación: conciliación multifuente para evaluar la herramienta (26 de noviembre de 2026)
 
 **Rama:** `feature/ux-piloto-local`. **Datos:** exclusivamente emuladores y archivos privados ignorados; el expediente histórico permanece y el nuevo caso se incorpora de forma independiente.
@@ -305,3 +353,119 @@ Decisiones confirmadas: sin tour; perfiles iniciales Empleado, Gestión Humana y
 7. Gerencia crea perfiles con alcances y los asigna a cuentas existentes; servidor y lecturas aplican límites además del rol base. No hay autoescalamiento desde empleado.
 8. Interfaces de prueba ya acordadas: UI accesible de Empleado/GH/Gerencia; importador de archivos → registros trazables; comandos autenticados → resultado/denegación; comparación por día → cifras de referencia reproducibles. Se mantienen pruebas de aislamiento y e2e HTTP.
 9. Validación en navegador real del ingreso y caso privado, más capturas privadas en tamaños móvil/escritorio. Documentación viva y resultados explícitos.
+# Entrega local: auditoría, reglas y arranque — 2026-12-04
+
+Orden: auditoría de datos → reglas y permisos → arranque y demo.
+
+Respaldo previo: rama `backup/antes-entrega-20261204` desde `52f9fb5` y copia privada `private-data/respaldo-entrega-20261204/` de la exportación local existente. Trabajo en `feature/entrega-local-reglas-auditoria`.
+
+## Criterios de aceptación
+
+- Inventario recursivo de todas las colecciones locales, conteos y diferencias de visibilidad documentados, sin borrar ni sobrescribir expedientes.
+- Superadministrador accede a datos de su empresa y gestiona perfiles/asignaciones/retiros con auditoría; no hay acceso cruzado entre empresas.
+- Reglas y configuración solo accesible a GH, Gerencia, Superadministrador y al Abogado para su función de revisión legal. Empleado y otros roles quedan bloqueados también en servidor/Firestore.
+- Catálogo de reglas existentes conserva valores y vigencias originales. Reglas sin evidencia o no implementadas muestran «Pendiente de validación legal», sin inventar tarifas.
+- Ediciones crean propuestas; aprobación legal genera versión con fecha y auditoría. Superadministrador solo aprueba si no existe abogado activo. Se conservan versiones y se rechazan propuestas obsoletas.
+- El motor lee parámetros versionados de configuración; cinco ejemplos de regresión conservan resultados anteriores.
+- Un comando `npm run start:all`, guía corta con cuentas por rol y guion de demo de dos minutos.
+- Pruebas de cada tarea y recorrido real local, sin exponer fuentes privadas en Git.
+
+## Fronteras de prueba autorizadas por la solicitud
+
+Comandos autenticados y lecturas Firestore (permisos y visibilidad); funciones públicas de cálculo (paridad de resultados); pantallas operativas (navegación, propuestas y roles); proceso local (arranque y cierre). TDD en ciclos por comportamiento, conservando los tests existentes.
+
+## Recálculo independiente de marcaciones de Jonathan — 4 de diciembre de 2026
+
+Las marcaciones del archivo de control son registros de la empresa. El recálculo no usa las columnas de horas totales, referencias legales ni extras del Excel, ni las conclusiones del análisis aportado. El expediente anterior se conserva como antecedente. El nuevo resultado se importa como una revisión independiente de la misma fuente privada.
+
+### Criterios de aceptación
+
+1. Cada fecha con marcaciones conserva las cuatro horas originales y la referencia de hoja/fila; el tiempo observado se obtiene exclusivamente de intervalos cronológicos de esas marcaciones, en minutos enteros.
+2. Una pausa registrada inferior a una hora conserva su duración real. Si un intervalo de más de seis horas carece de pausa comprobable, la jornada neta queda pendiente y se presenta el intervalo marcado; no se inventa un descuento. Los días breves sin pausa se calculan con las horas marcadas.
+3. La vista diaria muestra dos escenarios: horario conocido de oficina 1 y horario variable de campo. Ninguno asigna retroactivamente la sede efectiva de Jonathan. El escenario de campo no activa todavía banco de horas entre meses, reservado para V2.
+4. La jornada legal se determina por la fecha del trabajo, con semanas de lunes a domingo que atraviesan los cambios de mes; los excesos diario y semanal se presentan sin sumarlos dos veces. Trabajo nocturno y en domingo/festivo queda identificado por su intervalo y fecha.
+5. El trabajo registrado durante una incapacidad permanece en la jornada; la novedad médica se evalúa por separado. Las salidas a las 23:59 se conservan como últimas marcas comprobables y cualquier continuación se incorpora solo con evidencia/corrección posterior.
+6. La importación privada es aditiva e idempotente; no sobrescribe el expediente anterior ni los datos salariales documentados. No se crea una deuda monetaria sin salario, contrato, asignación histórica de oficina/campo y demás datos de pago.
+7. La pantalla permite filtrar por mes y pendientes, abrir una fecha, ver fórmula y fuentes y exportar la revisión. Pruebas de importación y de vista cubren casos normales, pausa corta, pausa faltante, límite legal histórico y 23:59.
+
+### Fronteras de prueba
+
+Importador OOXML → caso recalculado trazable; caso recalculado → vista diaria pública. La carga visual de la nueva revisión espera la respuesta sobre pausas sin marcar y salidas 23:59 solicitada al dueño del producto.
+
+## Implementación autorizada: horas y liquidaciones como centro
+
+### Finalización: cálculo compartido y liquidación integral
+
+Fronteras ya acordadas: cálculo puro, comandos autenticados con persistencia y pantalla de GH/Gerencia. Criterios: vigencias legales por fecha en todas las rutas, reglas aprobadas compartidas y trazables, sin cambiar liquidaciones cerradas; cálculo por concepto con días y bases independientes, pagos previos y deducciones documentados, neto pendiente cuando falte información; comprobantes y ajustes sin duplicación; conservar historia y evitar cambios a datos reales durante pruebas. TDD por comportamiento y documentación viva.
+
+Avance: formulario integral con datos explícitos y revisión por concepto, neto pendiente para ausencias de datos, vacaciones negativas en conciliación, cambios en versión enlazada y control de versiones de reglas al cierre. Franjas históricas y divisor compartidos en ruta heredada e interfaz; horarios y tarifas aprobadas se aplican en el expediente. Siguen pendientes promedios variables automáticos, fechas y novedades que construyen cada período, conciliación automática por concepto, y unificación exhaustiva de todas las rutas/regímenes. Consultar el estado detallado en la wiki antes de declarar completada esta tarea.
+
+### Continuación: derivación verificable desde el expediente
+
+Fronteras públicas autorizadas: `shared/payroll.mjs` (cálculo puro), `payrollSave`/`payrollRead` (persistencia y permisos) y ficha de Personas (recorrido GH/Gerencia). Criterios: períodos separados por concepto desde contratos vigentes y novedades confirmadas; bases variables desde devengos identificados y cobertura explícita; pagos previos asignados por concepto y período, nunca por parecido de importe; datos sin cobertura quedan pendientes; snapshots conservan fuentes y versiones y se invalidan antes del cierre cuando cambian. La ruta heredada usa el mismo núcleo de conceptos y parámetros aprobados. Primero se observa prueba roja por cada corte.
+
+Resultado verificado: períodos separados de prestaciones, promedio de devengos confirmados, selección del último sueldo fijo donde corresponde, novedades de vacaciones/licencias, pago previo por concepto/período, distribución de pagos de liquidación y control de versión del expediente antes de cerrar. GH confirma cobertura con casillas; lo desconocido queda pendiente. Las rutas de marcaciones en vivo e importadas comparten la tarifa aprobada por fecha; el expediente aplica límite diario de plantillas flexibles versionadas. Siguen pendientes el banco intermensual de campo (V2), la ruta heredada de liquidación y expedientes con novedades/saldos históricos sin clasificación. Se mantiene el cierre técnico abierto para esos casos; ver wiki.
+
+El plan aceptado el 4 de diciembre de 2026 prevalece para esta entrega. Criterios: ficha única por persona con alta sin cuenta; importación XLSX/CSV revisable e idempotente; corrección múltiple de marcaciones con historial y control de versión; cierre importado 23:59 a 24:00; tres plantillas generales; revisión de liquidaciones históricas sin crear pagos supuestos; reportes gráficos y pronóstico de costo/desembolso a 12 meses; consolidado limitado a empresas autorizadas; actualización de vigencias y vigilancia diaria de fuentes oficiales. Mantener apariencia, datos y cambios existentes; facilidad de uso en menús y textos.
+
+Fronteras aprobadas en el plan: comandos autenticados y resultados persistidos; archivos → filas revisables; cálculo puro de jornadas/liquidación/pronóstico; recorridos públicos de Gerencia/GH. Cada corte tendrá prueba de comportamiento antes de implementación y documentación de resultado. No publicar ni enviar fuentes privadas a servicios externos.
+
+### Resultado de este corte
+
+### Continuación: comprobantes y saldo de liquidaciones
+
+### Correcciones de la revisión técnica
+
+Prioridad: una revisión contractual sustituye la anterior antes de evaluar vigencias; los cambios salariales documentados alimentan horas y pronóstico desde su fecha, conservando fechas y condiciones del contrato. Reproducir además importaciones vacías/IDs de hojas y cierres a medianoche. No suponer salarios, almuerzos ni pagos. Las fronteras de prueba siguen siendo cálculo público, importación y comandos autenticados.
+
+Resultado de la continuación: corregidos esos casos, protegida la importación contra revisión obsoleta y conservado antes/después; deduplicación de previsualización consulta el registro independiente. Comprobantes con referencia única y vínculo a liquidación; saldos comparados y movimientos visibles en la vista general. Pago parcial sin distribución no elimina extras del pronóstico: queda conciliación pendiente. Persisten los pendientes expresos de motor unificado, régimen diario y liquidación integral; no declarar completa la revisión técnica.
+
+En las fronteras ya autorizadas (comandos autenticados y pantalla): vincular comprobantes a una liquidación de la misma persona/empresa; rechazar referencias repetidas y liquidaciones inexistentes; mostrar total calculado, pagos documentados y saldo sin convertir comparaciones en obligaciones. Conservar versiones cerradas, distinguir pagos sin conciliar y reunir movimientos nuevos e históricos en la vista general. Pruebas antes de producción; no modificar marcaciones reales.
+
+Implementados ficha/alta sin cuenta, importación revisable parcial e idempotente, correcciones múltiples con revisión optimista e historial, cierre 23:59→24:00, plantillas semanales con vigencias, comparación de prestaciones/horas, versiones cerradas y ajustes, gráficos y estimación mensual/quincenal. Se corrigió el defecto heredado de semana sin exceso. El componente de tabla también se aplica al expediente histórico.
+
+Ver [alcance implementado, verificaciones y pendientes explícitos](02-DOCS/wiki/HORAS-Y-LIQUIDACIONES-CENTRO.md). No marcar como terminado el plan completo: faltan liquidación integral, conciliación exhaustiva de saldos y unificación persistida del catálogo de reglas, entre otros límites enumerados allí. Los faltantes se muestran pendientes; no se sustituyen por cero ni generan pagos ficticios.
+
+## Tabla semanal de horas y contraste exclusivo de Jonathan — 4 de diciembre de 2026
+
+### Resultado observable
+
+Todas las vistas tabulares de horas agrupan sus filas por semana legal de lunes a domingo y permiten plegar o desplegar cada grupo. Las filas muestran fecha, día, semana del mes, semana ISO del año, tipo de día, marcaciones, trabajo calculado, extras diurnas/nocturnas, tiempo dominical o festivo, total de extras, total semanal y límite legal. La numeración mensual es solo una etiqueta: nunca reinicia el cálculo de una semana que atraviesa dos meses.
+
+El expediente de recálculo enlazado al control histórico de Jonathan incorpora además, por fecha, las horas que él reporta, su fuente/argumento, la diferencia contra el recálculo y una conclusión `Correcto`, `Incorrecto` o `Pendiente de evidencia` con motivo. Ninguna otra persona o caso recibe esas columnas de controversia. La sección separada «Lo que plantea el documento» deja de ser necesaria.
+
+### Criterios de aceptación
+
+1. Cada semana tiene un resumen plegable y sus filas diarias conservan orden cronológico, filtros, selección y detalle.
+2. `Semana del mes` y `Semana del año` son columnas distintas. La primera usa calendario mensual con lunes como inicio; la segunda usa semana ISO.
+3. Si una fecha tiene una marca, pausa o continuidad pendiente, el estado y total de toda la semana quedan pendientes; se muestra por separado el subtotal conocido y nunca se completa lo desconocido con cero.
+4. El total de extras usa minutos clasificados una sola vez. Extra diurna y extra nocturna son mutuamente excluyentes; dominical/festivo es una etiqueta de tiempo que puede superponerse y no se vuelve a sumar al total de extras.
+5. Los casos sin recálculo completo muestran `Pendiente` en las columnas no demostrables, no una cifra inferida desde el nombre, el salario actual o una fórmula de Excel.
+6. Solo el recálculo enlazado al expediente histórico con argumentos de Jonathan muestra las columnas de controversia: `Cálculo según Jhonatan`, `Cálculo app`, `Argumento y fuente`, `Diferencia`, `Conclusión` y la explicación final por día.
+7. Una coincidencia matemática se marca `Correcto`; una diferencia demostrable, `Incorrecto`; datos o hechos incompletos, `Pendiente de evidencia`. La conclusión no decide por sí sola autorización ni pago laboral.
+
+### Fronteras públicas de prueba confirmadas
+
+1. Clasificación y resumen puros por día/semana.
+2. Reconciliación por fecha entre el control histórico y el recálculo independiente.
+3. Tabla accesible que pliega y despliega semanas y conserva sus controles.
+4. Presencia de las columnas generales en todos los casos y ausencia de la controversia especial fuera del expediente enlazado de Jonathan.
+
+### Ajuste de lectura de la controversia solicitado por el usuario
+
+En el recálculo enlazado de Jonathan, las columnas de contraste se llaman `Cálculo según Jhonatan` (extras reportadas en la fuente) y `Cálculo app` (extras clasificadas desde marcaciones). La última columna explica por cada fecha las marcaciones/neto, el criterio de clasificación, las dos cifras y la diferencia, o indica el dato faltante que impide concluir. Las columnas auxiliares `Exceso diario de referencia` y `Diferencia de la fuente` dejan de mostrarse en la tabla del Excel histórico para no confundirse con ese contraste; los datos originales permanecen en el expediente. Otros casos siguen mostrando solo las columnas generales.
+
+---
+
+## Ajuste de horario semanal, segundos, permisos y columnas de recargos (7 de diciembre de 2026)
+
+**Rama:** `feature/entrega-local-reglas-auditoria`.
+**Fronteras públicas:** `shared/pilot-recalculation.mjs` (lectura con segundos), `shared/payroll.mjs` (clasificación por segundo, tope semanal, permisos remunerados/no remunerados, festivos Ley Emiliani y 8 tipos de hora/recargo), `server/payroll-workspace.mjs` (`schedulePolicyForCase`, `correctHours`, `commitImport`) y `apps/web/src/WeeklyHoursTable.tsx` / `HoursEditor.tsx` / `RecalculatedCase.tsx`.
+
+### Criterios de aceptación
+
+1. Horario base fijo de la empresa: L–V `08:00–12:00` y `13:00–18:00` (rango `08:00–18:00`); sábado `08:00–12:00` y `13:00–16:00` (rango `08:00–16:00`, 7 h con 1 h de almuerzo). En el modo semanal (`weeklyOnly`), las `44 h / 42 h` ordinarias de la semana se cubren primero con horas dentro del horario habitual L–S (completándose en semana normal el viernes), de modo que el tiempo fuera de horario (`< 08:00` o `> 18:00` L–V; `< 08:00` o `> 16:00` Sáb) y lo restante tras completar las `44 h / 42 h` quedan como extras en su día, **si y solo si** la semana cumple las `44 h / 42 h` (incluidos permisos remunerados y festivos L–V). Si la semana no alcanza `44 h / 42 h`, causa `0` extras.
+2. Precisión de segundos (`HH:MM:SS`): la lectura de Excel/CSV y el recálculo conservan segundos exactos en marcaciones, intervalos, neto, recargos y extras; `HoursEditor` permite editar segundos (`step="1"`).
+3. Permiso remunerado vs. no remunerado y festivos (Ley Emiliani): los permisos remunerados (ej. `2026-02-23`, 8 h) y festivos oficiales L–V no trabajados cuentan como jornada ordinaria cumplida en el tope semanal; los permisos no remunerados aportan `0` horas al cumplimiento semanal. Ambos escenarios se pueden registrar y alternar con motivo desde `Horas`.
+4. Las tablas de horas (`WeeklyHoursTable`) muestran los 8 tipos de hora/recargo definidos en `02-DOCS/wiki/HORAS_EXTRA.md` (ordinaria diurna, nocturna ordinaria, extra diurna, extra nocturna, dom/fest diurna, dom/fest nocturna, extra dom/fest diurna y extra dom/fest nocturna), conservando intacta la comparación de Jonathan y las columnas existentes.
+5. TDD obligatorio: primero pruebas fallando en `tests/pilot-recalculation.test.mjs`, `tests/payroll-projection.test.mjs`, `apps/web/src/WeeklyHoursTable.test.tsx` y `apps/web/src/HoursEditor.test.tsx`, luego implementación mínima y verificación completa.

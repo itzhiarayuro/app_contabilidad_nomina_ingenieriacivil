@@ -1,5 +1,13 @@
 # Wiki del sistema de asistencia y costos laborales
 
+**Cierre de brechas para liquidar a Jonathan:** [cambios, ruta de uso y límites vigentes](CIERRE-BRECHAS-LIQUIDACION-2026-12-04.md). El usuario aportará salario, vigencias, novedades, soportes y almuerzos pendientes; la app conserva como pendientes los datos que faltan.
+
+**Operación vigente de GH/Gerencia:** [Horas y liquidaciones como centro](HORAS-Y-LIQUIDACIONES-CENTRO.md). Seis menús, ficha única, importación revisable, edición múltiple, comparaciones y pronóstico. Incluye límites pendientes; no equivale a cierre integral de nómina.
+
+**Recálculo del caso piloto:** [marcaciones de Jonathan de febrero a junio de 2026](RECALCULO-MARCACIONES-JONATHAN-2026.md). El expediente independiente usa solo fechas y horas marcadas, permite lectura diaria de oficina/campo y conserva pendientes de almuerzo y continuidad a medianoche.
+
+**Entrega local 2026-12-04:** [auditoría de datos, reglas, aprobación legal y roles](ENTREGA-LOCAL-2026-12-04.md). Amplía los perfiles existentes con Superadministrador y Abogado. [Ejecución y demo](../../COMO-EJECUTAR.md).
+
 **Estado vigente:** [experiencia operativa y expediente local](UX-Y-EXPEDIENTE-LOCAL.md). La aplicación autenticada reemplaza la demo duplicada, permite cuatro marcaciones y consulta el caso privado importado. La matriz de cortes anteriores describe el alcance del motor; los cambios de UI, perfiles y fuentes de esta iteración prevalecen sobre descripciones históricas de una demo sin datos.
 
 La [conciliación multifuente privada](CONCILIACION-MULTIFUENTE-PRIVADA.md) documenta la carga local de huellero, control, planillas, alertas y compensatorios, manteniendo separado el expediente histórico.
@@ -15,6 +23,8 @@ El [corte 02](IMPLEMENTACION-CORTE-02.md) incorpora reglas de aislamiento probad
 Las [decisiones del dueño del producto y la revisión de la respuesta de otra IA](DECISIONES-MVP-Y-REVISION-JURIDICA.md) precisan el alcance del MVP y señalan qué sigue sin respaldo jurídico o documental.
 
 ## Arquitectura
+
+**Despliegue a producción (2026-12-07):** `appgheasy.firebaseapp.com` (`appgheasy.web.app`). El frontend ([localIdentity.ts](../../apps/web/src/localIdentity.ts)) soporta configuración cloud vía `VITE_FIREBASE_*` y conserva el modo emulador loopback cuando no hay variables cloud. Las escrituras y la vinculación automática por correo (`/api/command` y `/api/claim`, implementadas en [server/api-handler.mjs](../../server/api-handler.mjs) y [server/claim.mjs](../../server/claim.mjs)) se publican en Cloud Functions 2nd Gen (`functions/index.mjs`), con `tenants/{companyId}/emailBindings/{email}` protegido para Admin SDK en [firestore.rules](../../firestore.rules) y migración de datos locales mediante [scripts/export-alpha-for-prod.mjs](../../scripts/export-alpha-for-prod.mjs) y [scripts/seed-prod.mjs](../../scripts/seed-prod.mjs).
 
 La [arquitectura Firebase del piloto](ARCHITECTURE.md) fija componentes, aislamiento multiempresa, flujo de marcación, tratamiento de ubicación en Android/iPhone personales, cálculo trazable y presentación del caso piloto para Gerencia y GH. Es una decisión de diseño; todavía no existe una aplicación desplegada de este proyecto.
 

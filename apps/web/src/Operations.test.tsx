@@ -1,8 +1,25 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import Operations from './Operations'
+import { LegacyOperations as Operations } from './Operations'
 
 describe('recorridos observables con repositorio ficticio', () => {
+  it('superadministrador consulta pagos precargados y decisiones existentes además de los formularios', async () => {
+    render(<Operations companyId="alpha" role="Superadministrador" uid="admin-history" command={async () => []} read={async area => area === 'payments' ? [{ id: 'saved-pay', amountCop: 60000, at: '2026-12-01T15:00:00Z', obligationId: 'source-payment' }] : area === 'decisions' ? [{ id: 'saved-decision', outcome: 'Resuelta', reason: 'Revisada con soporte sintético' }] : []} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pagos' }))
+    expect(await screen.findByRole('heading', { name: 'Pagos registrados' })).toBeVisible()
+    expect(await screen.findByText(/60.000/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Decisiones' }))
+    expect(await screen.findByText('Revisada con soporte sintético')).toBeVisible()
+  })
+  it('superadministrador ve expedientes y auditoría sin perderlos por una consulta denegada', async () => {
+    render(<Operations companyId="alpha" role="Superadministrador" uid="admin" command={async () => []} read={async area => {
+      if (area === 'anomalies') throw new Error('Consulta denegada')
+      return area === 'pilotCases' ? [{ id: 'private', name: 'Expediente conservado', days: [], sources: [], payroll: { salaryCop: null, paidCop: null } }] : []
+    }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Expediente' }))
+    expect(await screen.findByRole('heading', { name: 'Expediente conservado' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Auditoría de datos' })).toBeVisible()
+  })
   it('GH conserva y selecciona expedientes independientes para conciliación', async () => {
     const cases = [
       { id: 'historical', name: 'Caso histórico', days: [], sources: [], payroll: { salaryCop: null, paidCop: null } },

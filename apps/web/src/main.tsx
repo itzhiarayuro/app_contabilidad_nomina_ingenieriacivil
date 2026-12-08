@@ -13,3 +13,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     })
   })
 }
+
+if ('serviceWorker' in navigator && import.meta.env.DEV) {
+  void navigator.serviceWorker.getRegistrations().then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+  if ('caches' in window) void caches.delete('operacion-shell-v1')
+}

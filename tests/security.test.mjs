@@ -6,6 +6,7 @@ import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, dele
 
 let env
 const projectId = 'demo-identity-corte-02'
+const firestorePort = Number(process.env.FIRESTORE_TEST_PORT ?? 8080)
 const tenant = (company, area, id) => `tenants/${company}/${area}/${id}`
 const client = (uid, email = `${uid}@example.invalid`) =>
   env.authenticatedContext(uid, { email, email_verified: true }).firestore()
@@ -23,7 +24,7 @@ test('Auth Emulator responde localmente sin proyecto cloud', async () => {
 before(async () => {
   env = await initializeTestEnvironment({
     projectId,
-    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8080 },
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: firestorePort },
   })
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore()
@@ -95,6 +96,17 @@ test('Super Admin no hereda datos laborales y anónimo no tiene acceso', async (
   await assertSucceeds(getDoc(doc(client('admin-demo'), 'platformAdmins/admin-demo')))
   await assertFails(getDoc(doc(client('admin-demo'), tenant('alpha', 'people', 'employee-a'))))
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), tenant('alpha', 'people', 'employee-a'))))
+})
+
+test('superadministrador de empresa no consulta soportes médicos', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore()
+    await setDoc(doc(db, tenant('alpha', 'members', 'superadmin-a')), { companyId: 'alpha', uid: 'superadmin-a', role: 'Superadministrador', status: 'active' })
+    await setDoc(doc(db, tenant('alpha', 'pilotDocuments', 'medical-fixture')), { companyId: 'alpha', ownerUid: 'employee-a', paragraphs: ['FICTIONAL'] })
+  })
+  await assertSucceeds(getDoc(doc(client('superadmin-a'), tenant('alpha', 'people', 'employee-a'))))
+  await assertFails(getDoc(doc(client('superadmin-a'), tenant('alpha', 'medical', 'employee-a'))))
+  await assertFails(getDoc(doc(client('superadmin-a'), tenant('alpha', 'pilotDocuments', 'medical-fixture'))))
 })
 
 test('invitación requiere correo verificado exacto, no concede membresía ni permite listar', async () => {

@@ -24,6 +24,10 @@ describe('contrato público del dominio — corte 3–9', () => {
     expect(result.proposedExtraMinutes).toBe(60)
     expect(calculate([{ date: '2026-07-15', minutes: 600, salaryCop: 2100000, dailyLimit: 480, weeklyLimit: 480 }]).proposedExtraMinutes).toBe(120)
   })
+  it('respeta jornada y nocturnidad históricas antes de 2026', () => {
+    expect(splitWork('2024-05-13T19:00:00-05:00', '2024-05-13T21:30:00-05:00').map(s => [s.minutes, s.night])).toEqual([[120, false], [30, true]])
+    expect(calculate([{ date: '2024-05-13', minutes: 60, salaryCop: 1000000, dailyLimit: 480, weeklyLimit: 2880 }]).rows[0].divisor).toBe(235)
+  })
   it('saldo conserva fecha máxima aunque se difiera el pago', () => {
     expect(balance({ amountCop: 10000, dueAt: '2026-07-31', mode: 'FIN_CONTRATO' }, [3000], '2026-08-01')).toEqual({ causedCop: 10000, paidCop: 3000, outstandingCop: 7000, overdue: true })
   })

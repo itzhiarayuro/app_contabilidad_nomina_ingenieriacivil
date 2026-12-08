@@ -18,7 +18,7 @@ test('un reintento no recupera el resultado de otro actor o comando', async () =
   const staff = { uid: 'staff', role: 'GH', companyId }
   const worker = { uid: 'worker', role: 'Empleado', companyId }
   for (const actor of [staff, worker]) await db.doc(`tenants/${companyId}/members/${actor.uid}`).set({ ...actor, status: 'active' })
-  const payload = { companyId, eventId: 'shared-event', key: 'fixture', value: { label: 'Datos sintéticos' } }
+  const payload = { companyId, eventId: 'shared-event', key: 'fixture', value: { label: 'Datos sintéticos' }, reason: 'Fixture de reintento', validFrom: '2026-11-26' }
   await runCommand(db, () => at, staff, 'config', payload)
   await assert.rejects(runCommand(db, () => at, worker, 'consent', { ...payload, policyVersion: 'demo-v1' }), /otro actor|otro comando/i)
 })

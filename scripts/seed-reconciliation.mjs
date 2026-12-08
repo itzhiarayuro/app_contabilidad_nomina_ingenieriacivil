@@ -6,6 +6,8 @@ import { basename, extname, join, resolve } from 'node:path'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { buildReconciledCase } from '../shared/reconciliation.mjs'
+import { ensurePrivateCase } from '../server/private-import.mjs'
+import { ensureCompanyFixture } from './company-fixture.mjs'
 
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080' || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099') throw new Error('Solo emuladores loopback')
 const directory = resolve(process.argv[2] ?? 'docs/documentacion_anexa_2')
@@ -42,10 +44,11 @@ const scans = files.filter(path => extname(path).toLowerCase() === '.pdf').map(p
 const data = buildReconciledCase({ control, clock, scans })
 const app = initializeApp({ projectId: 'demo-identity-corte-02' }, `reconciliation-${Date.now()}`)
 const db = getFirestore(app), companyId = 'alpha', id = `source-${controlHash.slice(0, 20)}`
-const ref = db.doc(`tenants/${companyId}/pilotCases/${id}`), previous = await ref.get()
-const preserved = previous.exists ? { payroll: previous.data().payroll ?? data.payroll } : { payroll: data.payroll }
-await ref.set({ ...data, ...preserved, id, companyId, ownerUid: 'private-reconciled-source' }, { merge: false })
+const fixture = await ensureCompanyFixture(db, companyId)
+await ensurePrivateCase(db, companyId, { ...data, id, companyId, ownerUid: 'private-reconciled-source' }, [])
 const personId = `pilot-${id}`
-await db.doc(`tenants/${companyId}/people/${personId}`).set({ id: personId, entityId: personId, companyId, label: data.name, validFrom: data.days[0]?.date ?? data.importedAt.slice(0, 10), sourceCaseId: id, state: 'IMPORTADO' }, { merge: true })
-await db.doc(`tenants/${companyId}/peopleCurrent/${personId}`).set({ companyId, versionId: personId })
+const person = db.doc(`tenants/${companyId}/people/${personId}`)
+if (!(await person.get()).exists) await person.create({ id: personId, entityId: personId, companyId, label: data.name, employer: fixture.employerLabel, project: fixture.projectLabel, site: fixture.siteLabel, validFrom: data.days[0]?.date ?? data.importedAt.slice(0, 10), sourceCaseId: id, state: 'IMPORTADO' })
+const pointer = db.doc(`tenants/${companyId}/peopleCurrent/${personId}`)
+if (!(await pointer.get()).exists) await pointer.create({ companyId, versionId: personId })
 console.log(`[local] Conciliación privada disponible: ${data.days.length} fechas; ${data.days.filter(day => day.flags.length).length} alertas; ${data.compensatoryEntries.length} marcas compensatorias pendientes. Datos solo en BD local.`)

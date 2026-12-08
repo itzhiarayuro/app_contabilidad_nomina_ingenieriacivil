@@ -30,12 +30,12 @@ export default function App({ gateway = localGateway }: { gateway?: Gateway }) {
   const [session, setSession] = useState<Session | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [brand, setBrand] = useState<Brand>({ name: 'Nexo', mark: 'N', primary: '#175f60', accent: '#bd743d' })
+  const [brand, setBrand] = useState<Brand>({ name: 'Gh_easy', mark: 'N', primary: '#175f60', accent: '#bd743d' })
   const read = useCallback(async (area: string) => session ? gateway.read(session, area) : [], [gateway, session])
   const command = useCallback((name: string, payload: Record<string, unknown>) => gateway.command(name, payload), [gateway])
 
   if (!session) return <main className="login-layout">
-    <section className="login-story"><div className="brand-lockup"><span className="brand-symbol">N</span><strong>Nexo<span>Personas y operación</span></strong></div><div><span className="eyebrow">CADA DÍA, MÁS CLARO</span><h1>Tu operación,<br />en un solo lugar</h1><p>Tu jornada, tus horas y tus pagos.<br />La información que necesitas, cuando la necesitas.</p><div className="story-features"><span>◷ Jornada y asistencia</span><span>↗ Horas y costos</span><span>✓ Novedades y decisiones</span></div></div><small>Espacio privado de tu empresa</small></section>
+    <section className="login-story"><div className="brand-lockup"><span className="brand-symbol">N</span><strong>Gh_easy<span>Personas y operación</span></strong></div><div><span className="eyebrow">CADA DÍA, MÁS CLARO</span><h1>Tu operación,<br />en un solo lugar</h1><p>Tu jornada, tus horas y tus pagos.<br />La información que necesitas, cuando la necesitas.</p><div className="story-features"><span>◷ Jornada y asistencia</span><span>↗ Horas y costos</span><span>✓ Novedades y decisiones</span></div></div><small>Espacio privado de tu empresa</small></section>
     <section className="login-panel" aria-label="Acceso"><span className="environment-tag">Entorno local</span><h2>Bienvenido</h2><p>Ingresa con tu cuenta para abrir tu espacio de trabajo.</p>
       <form className="login-form" onSubmit={async event => {
         event.preventDefault(); setBusy(true); setError('')
@@ -50,5 +50,5 @@ export default function App({ gateway = localGateway }: { gateway?: Gateway }) {
     </section>
   </main>
 
-  return <div className="app" style={{ '--brand': brand.primary, '--accent': brand.accent } as CSSProperties}><header className="topbar"><div className="brand-lockup"><span className="brand-symbol">{brand.mark ?? 'N'}</span><strong>{brand.name ?? 'Nexo'}<span>Personas y operación</span></strong></div><div className="top-actions"><span className="environment-tag">Local · {session.companyId}</span><span className="account-role">{session.profileName ?? roleLabel(session.role)}</span><button type="button" onClick={async () => { await gateway.logout(); setSession(null); setBrand({ name: 'Nexo', mark: 'N', primary: '#175f60', accent: '#bd743d' }) }}>Cerrar sesión</button></div></header><main className="app-main"><Suspense fallback={<div className="empty-state">Abriendo tu espacio de trabajo…</div>}><Operations key={`${session.companyId}:${session.uid}`} {...session} command={command} read={read} onBrandChange={value => setBrand(current => ({ ...current, ...value }))} /></Suspense></main></div>
+  return <div className="app" style={{ '--brand': brand.primary, '--accent': brand.accent } as CSSProperties}><header className="topbar"><div className="brand-lockup"><span className="brand-symbol">{brand.mark ?? 'N'}</span><strong>{brand.name ?? 'Gh_easy'}<span>Personas y operación</span></strong></div><div className="top-actions"><span className="environment-tag">Local · {session.companyId}</span><span className="account-role">{session.profileName ?? roleLabel(session.role)}</span><button type="button" onClick={async () => { await gateway.logout(); setSession(null); setBrand({ name: 'Gh_easy', mark: 'N', primary: '#175f60', accent: '#bd743d' }) }}>Cerrar sesión</button></div></header><main className="app-main"><Suspense fallback={<div className="empty-state">Abriendo tu espacio de trabajo…</div>}><Operations key={`${session.companyId}:${session.uid}`} {...session} command={command} read={read} onBrandChange={value => setBrand(current => ({ ...current, ...value }))} /></Suspense></main></div>
 }

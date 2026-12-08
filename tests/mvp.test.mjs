@@ -20,7 +20,10 @@ test('vertical: versiones, jornada, corrida, obligación, liquidación y bloqueo
   await send(gh, 'upsertPerson', 'p1', { id: 'anon-worker', label: 'Persona ficticia', ownerUid: 'worker', validFrom: '2026-01-01' })
   await send(gh, 'upsertContract', 'c1', { id: 'contract-1', personId: 'anon-worker', salaryCop: 2100000, transportCop: 0, mode: 'FIN_CONTRATO', validFrom: '2026-01-01', validTo: '2026-11-26' })
   await send(gh, 'upsertSchedule', 's1', { id: 'schedule-1', contractId: 'contract-1', dailyMinutes: 420, weeklyMinutes: 2520, validFrom: '2026-01-01' })
-  await send(gh, 'config', 'r1', { key: 'laborRule', validFrom: '2026-01-01', value: { divisor: 210, extraDayPercent: 25, extraNightPercent: 75 } })
+  const lawyer = { uid: 'legal-fixture', role: 'Abogado', companyId: 'mvp' }
+  await ref('members', lawyer.uid).set({ ...lawyer, status: 'active' })
+  await send(gh, 'config', 'r1', { key: 'laborRule', validFrom: '2026-11-26', value: { divisor: 210, extraDayPercent: 25, extraNightPercent: 75 }, reason: 'Fuente sintética de prueba' })
+  await send(lawyer, 'reviewRule', 'r1-approved', { proposalId: 'r1', decision: 'approve', reason: 'Aprobación sintética para probar el flujo' })
   await send(employee, 'consent', 'co1', { policyVersion: 'demo-v1' })
   const times = ['2026-11-26T13:00:00.000Z', '2026-11-26T17:00:00.000Z', '2026-11-26T18:00:00.000Z', '2026-11-26T22:00:00.000Z']
   for (const [i, type] of ['ARRIVAL', 'LUNCH_OUT', 'LUNCH_IN', 'DEPARTURE'].entries()) {

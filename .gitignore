@@ -1,6 +1,7 @@
 # Dependencies and builds
 node_modules/
 dist/
+functions/_bundle/
 coverage/
 playwright-report/
 test-results/

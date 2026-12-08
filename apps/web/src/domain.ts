@@ -1,4 +1,5 @@
 /** Deterministic local projections. Never infer legal approval from these results. */
+import { legalRuleAt } from '../../../shared/pilot-recalculation.mjs'
 export const ZONE = 'America/Bogota'
 export type CompanyId = string
 export type MoneyCop = number
@@ -62,7 +63,8 @@ export function splitWork(start: string, end: string, ruleDates: string[] = [], 
   const result: Segment[] = []
   for (let cursor = first; cursor < last; cursor += 60000) {
     const info = local(cursor)
-    const night = info.hour >= 19 || info.hour < 6
+    const rule = legalRuleAt(info.date)
+    const night = info.hour * 60 >= rule.nightFromMinute || info.hour * 60 < rule.nightToMinute
     const rest = info.weekday === 'Sun' || holidays.includes(info.date)
     const ruleDate = ruleDates.filter(d => d <= info.date).sort().at(-1) ?? info.date
     const previous = result.at(-1)
@@ -88,7 +90,7 @@ export function calculate(days: DayInput[]) {
     const weeklyExtra = Math.max(0, before + day.minutes - day.weeklyLimit) - Math.max(0, before - day.weeklyLimit)
     const proposedExtraMinutes = Math.min(day.minutes, Math.max(dailyExtra, weeklyExtra))
     weeks.set(week, before + day.minutes)
-    return { date: day.date, divisor: day.date < '2026-07-15' ? 220 : 210, registeredMinutes: day.minutes, recognizedMinutes: day.minutes, ordinaryMinutes: day.minutes - proposedExtraMinutes, proposedExtraMinutes }
+    return { date: day.date, divisor: legalRuleAt(day.date).weeklyLimitMinutes / 60 * 5, registeredMinutes: day.minutes, recognizedMinutes: day.minutes, ordinaryMinutes: day.minutes - proposedExtraMinutes, proposedExtraMinutes }
   })
   return { rows, proposedExtraMinutes: rows.reduce((sum, row) => sum + row.proposedExtraMinutes, 0) }
 }

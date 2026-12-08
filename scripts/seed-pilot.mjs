@@ -4,6 +4,9 @@ import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { buildPilotCase } from '../shared/pilot.mjs'
+import { buildRecalculatedCase } from '../shared/pilot-recalculation.mjs'
+import { ensurePrivateCase } from '../server/private-import.mjs'
+import { ensureCompanyFixture } from './company-fixture.mjs'
 
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080' || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099') throw new Error('Solo emuladores loopback')
 const directory = resolve(process.argv[2] ?? 'docs/documentacion_anexa')
@@ -13,19 +16,16 @@ const db = getFirestore(app)
 const owner = await getAuth(app).getUserByEmail('empleado-alpha@example.invalid')
 const data = buildPilotCase(raw)
 const companyId = 'alpha'
+const fixture = await ensureCompanyFixture(db, companyId)
 const id = `source-${raw.sources.find(source => source.format === '.xlsx').id}`
-const ref = db.doc(`tenants/${companyId}/pilotCases/${id}`)
-if (!(await ref.get()).exists) {
-  // Financial inputs and previous imports are preserved across repeated startup.
-  await ref.create({ ...data, id, companyId, ownerUid: owner.uid })
-  for (const document of raw.documents) await db.doc(`tenants/${companyId}/pilotDocuments/${document.sourceId}`).set({ ...document, companyId, ownerUid: owner.uid, caseId: id })
-}
-// Re-extraction refreshes source excerpts only; financial input remains untouched.
-await ref.update({ argumentsFromSource: data.argumentsFromSource })
+await ensurePrivateCase(db, companyId, { ...data, id, companyId, ownerUid: owner.uid }, raw.documents)
+const recalculated = buildRecalculatedCase(raw)
+const recalculatedId = `recalculated-${raw.sources.find(source => source.format === '.xlsx').id}`
+await ensurePrivateCase(db, companyId, { ...recalculated, id: recalculatedId, companyId, ownerUid: owner.uid, sourceCaseId: id }, [])
 const personId = `pilot-${id}`
 const person = db.doc(`tenants/${companyId}/people/${personId}`)
 if (!(await person.get()).exists) {
-  await person.create({ id: personId, entityId: personId, companyId, ownerUid: owner.uid, label: data.name, validFrom: data.importedAt.slice(0, 10), sourceCaseId: id, state: 'IMPORTADO' })
+  await person.create({ id: personId, entityId: personId, companyId, ownerUid: owner.uid, label: data.name, employer: fixture.employerLabel, project: fixture.projectLabel, site: fixture.siteLabel, validFrom: data.importedAt.slice(0, 10), sourceCaseId: id, state: 'IMPORTADO' })
   await db.doc(`tenants/${companyId}/peopleCurrent/${personId}`).set({ companyId, versionId: personId })
 }
-console.log(`[local] Caso privado disponible: ${data.days.filter(day => day.hasPunch).length} días con marcaciones; ${data.days.filter(day => day.differenceMinutes).length} diferencias matemáticas. Datos solo en BD local.`)
+console.log(`[local] Expediente histórico y recálculo independiente disponibles: ${recalculated.days.length} días marcados; ${recalculated.days.filter(day => day.flags.includes('Revisar almuerzo')).length} almuerzos por revisar. Datos solo en BD local.`)

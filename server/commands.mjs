@@ -5,6 +5,12 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { projectRun, projectSettlement } from '../shared/calculation.mjs'
 import { createHash } from 'node:crypto'
 import { commandRoles as roles, profileAreas } from '../shared/access.mjs'
+import { describeRules, latestRule, validateRuleValue } from '../shared/rules.mjs'
+import { ensureEnginePolicy } from './rule-storage.mjs'
+import { payrollCommand } from './payroll-workspace.mjs'
+import { parseUpload, previewRows, identityKey } from './payroll-import.mjs'
+import { colombianHolidays } from '../shared/pilot-recalculation.mjs'
+import { handleApiRequest } from './api-handler.mjs'
 
 const idPattern = /^[a-zA-Z0-9-]{1,100}$/
 const requireText = (value, label) => {
@@ -40,12 +46,44 @@ export async function runCommand(db, clock, actor, command, payload) {
   const membership = (await doc(db, company, 'members', actor.uid).get()).data()
   if (!membership || membership.uid !== actor.uid || membership.companyId !== company || membership.status !== 'active' || membership.role !== actor.role || !roles[command].includes(actor.role)) throw new Error('Rol sin autorización')
   if (membership.allowedCommands && !membership.allowedCommands.includes(command)) throw new Error('Comando fuera del alcance del perfil')
+  if (membership.allowedAreas && ['getRules', 'proposeRule', 'reviewRule', 'config'].includes(command) && !membership.allowedAreas.includes('versions')) throw new Error('Reglas fuera del alcance del perfil')
   if (membership.allowedAreas && command === 'report') {
     const required = { attendance: ['events'], extras: ['obligations', 'payments'], projectCosts: ['projectAssignments', 'calculationRuns'], evidence: profileAreas }
     if (!required[payload.type]?.every(area => membership.allowedAreas.includes(area))) throw new Error('Reporte fuera del alcance del perfil')
   }
   const now = clock()
   if (!Number.isFinite(Date.parse(now))) throw new Error('Reloj explícito inválido')
+  if (command === 'payrollRead') return db.runTransaction(tx => payrollCommand({ tx, db, actor, membership, payload, command, now }))
+  if (command === 'payrollPreview') {
+    if (membership.allowedAreas && !membership.allowedAreas.includes('imports')) throw new Error('Importación fuera del alcance del perfil')
+    if (!['people', 'hours', 'payroll', 'settlements'].includes(payload.kind)) throw new Error('Tipo de importación inválido')
+    const workbook = parseUpload(payload.file)
+    const versions = (await db.collection(`tenants/${company}/people`).get()).docs.map(s => s.data())
+    const people = [...Map.groupBy(versions, p => p.entityId ?? p.id).values()].map(v => v.sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0))[0])
+    const selectedSheet = payload.sheetName ?? workbook.sheets[0]?.name
+    const preview = previewRows({ ...payload, workbook, people, sheetName: selectedSheet })
+    const batchRef = doc(db, company, 'importBatches', payload.eventId)
+    await batchRef.set({ id: payload.eventId, companyId: company, kind: payload.kind, fileName: workbook.name, sha256: workbook.sha256, actorUid: actor.uid, createdAt: now, sheetName: selectedSheet })
+    const sourceRef = db.doc(`tenants/${company}/importFiles/${workbook.sha256}`)
+    if (!(await sourceRef.get()).exists) {
+      const count = Math.ceil(payload.file.base64.length / 500000)
+      for (let i = 0; i < count; i++) await sourceRef.collection('chunks').doc(String(i).padStart(3, '0')).set({ index: i, base64: payload.file.base64.slice(i * 500000, (i + 1) * 500000) })
+      await sourceRef.set({ companyId: company, sha256: workbook.sha256, name: workbook.name, chunks: count, createdAt: now })
+    }
+    const previous = ['people', 'pilotCases', 'settlements', 'payrollEntries', 'importedRows']
+    const sources = (await Promise.all(previous.map(a => db.collection(`tenants/${company}/${a}`).get()))).flatMap(s => s.docs.map(d => d.data()))
+    const imported = new Set(sources.flatMap(s => [s.importRowId, s.rowId, ...(s.days ?? []).map(d => d.importRowId)]).filter(Boolean))
+    for (const row of preview.rows) row.operation = imported.has(row.id) ? 'Ya importada: no se duplicará' : payload.kind === 'people' && row.record.document && people.some(p => identityKey(p.document) === identityKey(row.record.document) && identityKey(p.employer) === identityKey(row.record.employer)) ? 'Nueva versión de la ficha' : payload.kind === 'hours' && sources.some(c => c.personId === row.personId && c.days?.some(d => d.date === row.record.date)) ? 'Nueva versión de esa fecha' : 'Añadir registro'
+    if (payload.kind === 'people') for (const row of preview.rows) row.expectedPersonRevision = people.find(p => row.record.document && identityKey(p.document) === identityKey(row.record.document) && identityKey(p.employer) === identityKey(row.record.employer))?.revision ?? 0
+    if (payload.kind === 'hours') for (const row of preview.rows) row.expectedCaseRevision = sources.find(c => c.id === `imported-${row.personId}`)?.revision ?? 0
+    for (let offset = 0; offset < preview.rows.length; offset += 200) {
+      const batch = db.batch()
+      for (const row of preview.rows.slice(offset, offset + 200)) batch.set(batchRef.collection('rows').doc(row.id), JSON.parse(JSON.stringify(row)))
+      await batch.commit()
+    }
+    return { ...preview, batchId: payload.eventId, sheets: workbook.sheets.map(s => s.name) }
+  }
+  if (['getRules', 'proposeRule', 'config', 'calculateRun', 'draft', 'reverse'].includes(command)) await ensureEnginePolicy(db, company, now)
   const audit = doc(db, company, 'audit', payload.eventId)
   return db.runTransaction(async tx => {
     const previous = await tx.get(audit)
@@ -54,7 +92,65 @@ export async function runCommand(db, clock, actor, command, payload) {
       return previous.data().result
     }
     let result
-    if (command === 'absence') {
+    if (['payrollRead', 'payrollSave', 'payrollImport'].includes(command)) {
+      result = await payrollCommand({ tx, db, actor, membership, payload, command, now })
+    } else if (command === 'getRules') {
+      const versions = await records(tx, db, company, 'versions')
+      const schedules = await records(tx, db, company, 'schedules')
+      const contracts = await records(tx, db, company, 'contracts')
+      const rejected = (await records(tx, db, company, 'ruleReviews')).filter(row => row.state === 'Rechazada')
+      result = { rules: describeRules(versions, schedules, contracts, now.slice(0, 10)), proposals: await records(tx, db, company, 'ruleProposals'), history: [...versions, ...rejected].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))), canApprove: actor.role === 'Abogado' || (actor.role === 'Superadministrador' && !(await records(tx, db, company, 'members')).some(row => row.status === 'active' && row.role === 'Abogado')) }
+    } else if (command === 'proposeRule' || command === 'config') {
+      requireText(payload.reason, 'Motivo del cambio')
+      date(payload.validFrom)
+      if (payload.validFrom < now.slice(0, 10)) throw new Error('La propuesta requiere vigencia actual o futura')
+      if (!idPattern.test(payload.key ?? '')) throw new Error('Clave inválida')
+      const versions = await records(tx, db, company, 'versions')
+      const previous = latestRule(versions, payload.key)
+      if (command === 'proposeRule' && (payload.baseVersionId ?? null) !== (previous?.id ?? null)) throw new Error('La regla cambió; actualiza la propuesta')
+      let value
+      if (command === 'proposeRule') {
+        validateRuleValue(payload.key, payload.field, payload.value)
+        value = { ...(previous?.value ?? {}), [payload.field]: payload.value }
+      } else {
+        if (!payload.value || typeof payload.value !== 'object' || Array.isArray(payload.value)) throw new Error('Configuración inválida')
+        value = { ...(previous?.value ?? {}), ...payload.value }
+        if (['enginePolicy', 'laborRule'].includes(payload.key)) for (const [field, item] of Object.entries(value)) validateRuleValue(payload.key, field, item)
+      }
+      result = { id: payload.eventId, companyId: company, key: payload.key, value, previousValue: previous?.value ?? null, baseVersionId: previous?.id ?? null, validFrom: payload.validFrom, reason: payload.reason, actorUid: actor.uid, actorLabel: membership.label ?? actor.uid, createdAt: now, state: 'Propuesta pendiente' }
+      tx.create(doc(db, company, 'ruleProposals', result.id), result)
+    } else if (command === 'reviewRule') {
+      requireText(payload.reason, 'Motivo de la decisión')
+      if (!idPattern.test(payload.proposalId ?? '') || !['approve', 'reject'].includes(payload.decision)) throw new Error('Decisión inválida')
+      const lawyers = (await records(tx, db, company, 'members')).filter(row => row.status === 'active' && row.role === 'Abogado')
+      if (actor.role === 'Superadministrador' && lawyers.length) throw new Error('Existe abogado activo; le corresponde la revisión legal')
+      const target = await tx.get(doc(db, company, 'ruleProposals', payload.proposalId))
+      if (!target.exists || target.data().state !== 'Propuesta pendiente') throw new Error('Propuesta inexistente o ya revisada')
+      const proposal = target.data()
+      const previous = latestRule(await records(tx, db, company, 'versions'), proposal.key)
+      if (payload.decision === 'approve' && (previous?.id ?? null) !== proposal.baseVersionId) throw new Error('Propuesta obsoleta: cambió la versión base')
+      if (payload.decision === 'approve' && (proposal.validFrom < now.slice(0, 10) || (previous && proposal.validFrom <= previous.validFrom))) throw new Error('Se requiere vigencia posterior a la versión actual y no retroactiva')
+      if (payload.decision === 'approve' && proposal.key === 'laborRule') {
+        for (const field of ['divisor', 'extraDayPercent', 'extraNightPercent']) validateRuleValue(proposal.key, field, proposal.value[field])
+      }
+      result = { id: payload.eventId, companyId: company, proposalId: proposal.id, key: proposal.key, value: proposal.value, previousValue: previous?.value ?? null, previousId: previous?.id ?? null, validFrom: proposal.validFrom, actorUid: actor.uid, actorLabel: membership.label ?? actor.uid, reason: payload.reason, proposalReason: proposal.reason, proposedBy: proposal.actorUid, createdAt: now, state: payload.decision === 'approve' ? 'Aprobada' : 'Rechazada' }
+      if (payload.decision === 'approve') tx.create(doc(db, company, 'versions', result.id), result)
+      tx.create(doc(db, company, 'ruleReviews', result.id), result)
+      tx.update(target.ref, { state: result.state, reviewId: result.id })
+    } else if (command === 'removeProfile') {
+      if (payload.targetUid === actor.uid) throw new Error('No puedes cambiar tu propio perfil')
+      requireText(payload.reason, 'Motivo')
+      if (!idPattern.test(payload.targetUid ?? '')) throw new Error('Cuenta inválida')
+      const target = await tx.get(doc(db, company, 'members', payload.targetUid))
+      if (!target.exists) throw new Error('Cuenta inexistente')
+      result = { targetUid: payload.targetUid, previous: target.data(), role: 'Empleado', reason: payload.reason }
+      tx.update(target.ref, { role: 'Empleado', profileId: null, profileName: 'Empleado sin permisos asignados', allowedCommands: [], allowedAreas: [] })
+    } else if (command === 'dataInventory') {
+      const collections = await db.doc(`tenants/${company}`).listCollections()
+      result = []
+      for (const collection of collections.filter(row => !membership.allowedAreas || membership.allowedAreas.includes(row.id))) result.push({ area: collection.id, count: (await tx.get(collection)).size })
+      result.sort((a, b) => a.area.localeCompare(b.area))
+    } else if (command === 'absence') {
       if (!['Incapacidad', 'Permiso', 'Vacaciones'].includes(payload.kind)) throw new Error('Tipo de novedad inválido')
       date(payload.validFrom); date(payload.validTo); requireText(payload.reason, 'Referencia del soporte')
       if (payload.validTo < payload.validFrom) throw new Error('Fechas inválidas')
@@ -72,7 +168,8 @@ export async function runCommand(db, clock, actor, command, payload) {
       tx.create(doc(db, company, 'medicalReviews', result.id), result)
       tx.update(target.ref, { state: payload.outcome, decisionId: result.id })
     } else if (command === 'saveProfile') {
-      if (!idPattern.test(payload.id ?? '') || !['Empleado', 'GH', 'Gerencia'].includes(payload.baseRole)) throw new Error('Perfil inválido')
+      const baseRoles = actor.role === 'Superadministrador' ? ['Empleado', 'GH', 'Gerencia', 'Abogado', 'Superadministrador'] : ['Empleado', 'GH', 'Gerencia']
+      if (!idPattern.test(payload.id ?? '') || !baseRoles.includes(payload.baseRole)) throw new Error('Perfil inválido')
       requireText(payload.label, 'Nombre del perfil')
       if (!Array.isArray(payload.commands) || !Array.isArray(payload.areas) || payload.commands.some(name => !roles[name]?.includes(payload.baseRole)) || payload.areas.some(area => !profileAreas.includes(area))) throw new Error('Alcances inválidos')
       result = { id: payload.id, companyId: company, label: payload.label.trim(), baseRole: payload.baseRole, commands: [...new Set(payload.commands)], areas: [...new Set(payload.areas)], actorUid: actor.uid, updatedAt: now }
@@ -84,8 +181,9 @@ export async function runCommand(db, clock, actor, command, payload) {
       const target = await tx.get(doc(db, company, 'members', payload.targetUid))
       if (!profile.exists || !target.exists || target.data().companyId !== company) throw new Error('Cuenta o perfil inexistente')
       const definition = profile.data()
+      if (actor.role !== 'Superadministrador' && (['Superadministrador', 'Abogado'].includes(definition.baseRole) || ['Superadministrador', 'Abogado'].includes(target.data().role))) throw new Error('Solo Superadministrador puede asignar o quitar este rol')
       tx.update(target.ref, { role: definition.baseRole, profileId: definition.id, profileName: definition.label, allowedCommands: definition.commands, allowedAreas: definition.areas })
-      result = { assigned: true, targetUid: payload.targetUid, profileId: definition.id }
+      result = { assigned: true, targetUid: payload.targetUid, profileId: definition.id, previousRole: target.data().role, newRole: definition.baseRole, previousCommands: target.data().allowedCommands ?? null, newCommands: definition.commands, previousAreas: target.data().allowedAreas ?? null, newAreas: definition.areas }
     } else if (command === 'listAccounts') {
       result = (await records(tx, db, company, 'members')).filter(member => member.role !== 'Supervisor').map(member => ({ id: member.uid, role: member.role, label: member.label ?? member.role, profileName: member.profileName ?? null }))
     } else if (command === 'pilotPayroll') {
@@ -94,11 +192,12 @@ export async function runCommand(db, clock, actor, command, payload) {
       const target = await tx.get(doc(db, company, 'pilotCases', payload.caseId))
       if (!target.exists) throw new Error('Caso inexistente')
       date(payload.validFrom)
-      result = { salaryCop: payload.salaryCop, source: payload.source, validFrom: payload.validFrom, actorUid: actor.uid, at: now, paidCop: target.data().payroll.paidCop ?? null }
+      if (payload.salaryCoversRestOrdinary !== undefined && typeof payload.salaryCoversRestOrdinary !== 'boolean') throw new Error('Indicador de salario dominical inválido')
+      result = { salaryCop: payload.salaryCop, salaryCoversRestOrdinary: payload.salaryCoversRestOrdinary ?? true, source: payload.source, validFrom: payload.validFrom, actorUid: actor.uid, at: now, paidCop: target.data().payroll.paidCop ?? null }
       tx.update(target.ref, { payroll: result })
     } else if (command === 'archiveEntity') {
       if (!['people', 'contracts', 'schedules', 'sites', 'projects'].includes(payload.area) || !idPattern.test(payload.id ?? '')) throw new Error('Entidad inválida')
-      if (['people', 'contracts', 'schedules'].includes(payload.area) && actor.role !== 'GH') throw new Error('Rol sin autorización')
+      if (['people', 'contracts', 'schedules'].includes(payload.area) && !['GH', 'Superadministrador'].includes(actor.role)) throw new Error('Rol sin autorización')
       date(payload.validFrom); requireText(payload.reason, 'Justificación')
       const previous = await current(tx, db, company, payload.area, payload.id)
       if (!previous || previous.state === 'ARCHIVADO' || payload.validFrom <= previous.validFrom) throw new Error('Versión vigente requerida')
@@ -168,7 +267,7 @@ export async function runCommand(db, clock, actor, command, payload) {
       for (const contract of activeContracts) await unlocked(tx, db, company, contract.entityId)
       const workDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now))
       const rules = (await records(tx, db, company, 'versions')).filter(x => x.key === 'laborRule' && x.validFrom <= workDate).sort((a, b) => b.validFrom.localeCompare(a.validFrom))
-      const restDay = new Date(`${workDate}T12:00:00Z`).getUTCDay() === 0 || (rules[0]?.value.holidays ?? []).includes(workDate)
+      const restDay = new Date(`${workDate}T12:00:00Z`).getUTCDay() === 0 || colombianHolidays(Number(workDate.slice(0, 4))).has(workDate) || (rules[0]?.value.holidays ?? []).includes(workDate)
       const authorizations = (await records(tx, db, company, 'holidayAuthorizations')).filter(x => x.ownerUid === actor.uid && x.date === workDate)
       const incapacity = (await records(tx, db, company, 'medical')).some(x => x.ownerUid === actor.uid && x.kind === 'Incapacidad' && x.validFrom <= workDate && x.validTo >= workDate)
       const stateRef = doc(db, company, 'shiftStates', actor.uid)
@@ -216,16 +315,12 @@ export async function runCommand(db, clock, actor, command, payload) {
       result = { id: payload.eventId, targetId: payload.targetId, outcome: payload.outcome, reason: payload.reason, actorUid: actor.uid, decidedAt: now }
       tx.create(doc(db, company, 'decisions', result.id), { ...result, companyId: company, ownerUid: anomaly.data().ownerUid })
       tx.update(doc(db, company, 'anomalies', payload.targetId), { state: payload.outcome })
-    } else if (command === 'config' || command === 'brand') {
+    } else if (command === 'brand') {
       if (!idPattern.test(payload.key ?? '') || typeof payload.value !== 'object' || !payload.value) throw new Error('Configuración inválida')
       if (command === 'brand') {
         if (payload.key !== 'brand') throw new Error('Clave de marca inválida')
         requireText(payload.value.name, 'Nombre de marca')
         for (const key of ['primary', 'accent']) if (payload.value[key] && !/^#[0-9a-f]{6}$/i.test(payload.value[key])) throw new Error('Color inválido')
-      }
-      if (command === 'config' && payload.key === 'laborRule') {
-        date(payload.validFrom)
-        if (![payload.value.divisor, payload.value.extraDayPercent, payload.value.extraNightPercent].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1000) || payload.value.divisor < 1) throw new Error('Regla y porcentajes inválidos')
       }
       result = { id: payload.eventId, key: payload.key, value: payload.value, validFrom: payload.validFrom ?? now, actorUid: actor.uid }
       tx.create(doc(db, company, 'versions', result.id), { ...result, companyId: company })
@@ -236,18 +331,20 @@ export async function runCommand(db, clock, actor, command, payload) {
       const contract = await current(tx, db, company, 'contracts', payload.contractId)
       if (!contract || contract.state === 'ARCHIVADO') throw new Error('Contrato inexistente o archivado')
       const schedule = (await records(tx, db, company, 'schedules')).filter(x => x.contractId === payload.contractId && x.validFrom <= now.slice(0, 10)).sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]
-      const versions = (await records(tx, db, company, 'versions')).filter(x => x.key === 'laborRule').sort((a, b) => b.validFrom.localeCompare(a.validFrom))
+      const allVersions = await records(tx, db, company, 'versions')
+      const versions = allVersions.filter(x => x.key === 'laborRule').sort((a, b) => b.validFrom.localeCompare(a.validFrom))
+      const policies = allVersions.filter(x => x.key === 'enginePolicy' || x.key === 'laborRule')
       if (!schedule || !versions.length) throw new Error('Horario o regla versionada faltante')
       const person = await current(tx, db, company, 'people', contract.personId)
       const events = (await records(tx, db, company, 'events')).filter(x => x.ownerUid === person.ownerUid && !x.exceptional && x.receivedAt.slice(0, 10) >= contract.validFrom && (!contract.validTo || x.receivedAt.slice(0, 10) <= contract.validTo))
-      const fingerprint = createHash('sha256').update(JSON.stringify([events.map(x => x.id).sort(), contract.id, schedule.id, versions.map(x => x.id).sort()])).digest('hex')
+      const fingerprint = createHash('sha256').update(JSON.stringify([events.map(x => x.id).sort(), contract.id, schedule.id, [...versions, ...policies].map(x => x.id).sort()])).digest('hex')
       const earlier = (await records(tx, db, company, 'calculationRuns')).filter(x => x.contractId === payload.contractId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       if (earlier[0]?.fingerprint === fingerprint) {
         tx.create(audit, { id: payload.eventId, companyId: company, actorUid: actor.uid, command, at: now, result: earlier[0] })
         return earlier[0]
       }
-      const projection = projectRun({ events, contract, schedule, rules: versions })
-      result = { ...projection, id: payload.eventId, companyId: company, contractId: payload.contractId, ownerUid: person.ownerUid, inputIds: events.map(x => x.id), contractVersion: contract.id, scheduleVersion: schedule.id, ruleVersion: versions[0].id, previousId: earlier[0]?.id ?? null, fingerprint, createdAt: now }
+      const projection = projectRun({ events, contract, schedule, rules: versions, policies })
+      result = { ...projection, id: payload.eventId, companyId: company, contractId: payload.contractId, ownerUid: person.ownerUid, inputIds: events.map(x => x.id), contractVersion: contract.id, scheduleVersion: schedule.id, ruleVersion: versions[0].id, policyVersions: policies.map(x => x.id), previousId: earlier[0]?.id ?? null, fingerprint, createdAt: now }
       tx.create(doc(db, company, 'calculationRuns', result.id), result)
       if (result.open) tx.create(doc(db, company, 'anomalies', `${result.id}-unclosed`), { companyId: company, ownerUid: person.ownerUid, eventId: events.at(-1)?.id ?? result.id, kind: 'Jornada sin cerrar', state: 'Abierta', actorUid: actor.uid, createdAt: now })
       if (!result.open) tx.create(doc(db, company, 'obligations', result.id), { id: result.id, companyId: company, contractId: payload.contractId, ownerUid: person.ownerUid, amountCop: result.amountCop - (earlier[0]?.amountCop ?? 0), dueAt: result.dueAt, mode: contract.mode, runId: result.id })
@@ -338,7 +435,8 @@ export async function runCommand(db, clock, actor, command, payload) {
         const contract = await current(tx, db, company, 'contracts', payload.contractId)
         if (!contract?.validTo) throw new Error('Contrato y fecha de fin requeridos')
         const obligations = (await records(tx, db, company, 'obligations')).filter(item => item.contractId === payload.contractId)
-        result = { ...projectSettlement({ contract, obligations }), id: payload.eventId, companyId: company, contractId: payload.contractId, previousId: lock.exists ? lock.data().settlementId : null, reason: command === 'reverse' ? payload.reason : null, actorUid: actor.uid, createdAt: now }
+        const policies = (await records(tx, db, company, 'versions')).filter(row => row.key === 'enginePolicy')
+        result = { ...projectSettlement({ contract, obligations, policies }), policyVersions: policies.map(row => row.id), id: payload.eventId, companyId: company, contractId: payload.contractId, previousId: lock.exists ? lock.data().settlementId : null, reason: command === 'reverse' ? payload.reason : null, actorUid: actor.uid, createdAt: now }
         tx.create(doc(db, company, 'settlements', result.id), result)
       } else {
         if (!idPattern.test(payload.targetId ?? '')) throw new Error('Borrador inválido')
@@ -366,18 +464,21 @@ export function startLocalServer(port = 8787, clock = () => new Date().toISOStri
     response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
     if (request.method === 'OPTIONS') { response.writeHead(204).end(); return }
     try {
-      if (request.method !== 'POST' || request.url !== '/command') throw new Error('Ruta inválida')
       const chunks = []
       for await (const chunk of request) {
         chunks.push(chunk)
-        if (Buffer.concat(chunks).length > 1_000_000) throw new Error('Solicitud demasiado grande')
+        if (Buffer.concat(chunks).length > 9_000_000) throw new Error('Solicitud demasiado grande')
       }
-      const token = request.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
-      if (!token) throw new Error('Auth requerida')
-      const verified = await getAuth(app).verifyIdToken(token)
-      const { command, payload } = JSON.parse(Buffer.concat(chunks).toString())
-      const member = (await doc(db, payload.companyId, 'members', verified.uid).get()).data()
-      const result = await runCommand(db, clock, { uid: verified.uid, role: member?.role, companyId: member?.companyId }, command, payload)
+      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
+      const result = await handleApiRequest({
+        db,
+        auth: getAuth(app),
+        clock,
+        method: request.method,
+        path: request.url,
+        headers: request.headers,
+        body,
+      })
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result))
     } catch (error) {
       response.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: error.message }))

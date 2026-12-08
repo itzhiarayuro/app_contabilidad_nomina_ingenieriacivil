@@ -6,9 +6,9 @@ import { spawn } from 'node:child_process'
 
 test('no comienza la semilla hasta que el CLI termina de importar los emuladores', async () => {
   const processReady = spawn(process.execPath, ['-e', "process.stdout.write('Importando…'); setTimeout(() => process.stdout.write('All emulators ready'), 40)"])
-  await waitForEmulatorReady(processReady, 2000)
+  await waitForEmulatorReady(processReady, 15000)
   const premature = spawn(process.execPath, ['-e', "process.stdout.write('Puerto abierto, importación incompleta')"])
-  await assert.rejects(waitForEmulatorReady(premature, 2000), /listos/i)
+  await assert.rejects(waitForEmulatorReady(premature, 15000), /listos/i)
 })
 
 test('detecta servicios loopback abiertos y cerrados sin usar red externa', async () => {

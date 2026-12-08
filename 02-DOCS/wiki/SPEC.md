@@ -1,11 +1,13 @@
 # SRS — Especificación de Requisitos de Software
 
+> Actualización autorizada 2026-12-04: el plan «Horas y liquidaciones como centro» define el recorrido vigente de GH/Gerencia. [Implementación, reglas y pendientes](HORAS-Y-LIQUIDACIONES-CENTRO.md). Prevalece sobre menús/recorridos históricos contradictorios. Las correcciones autorizadas se guardan con motivo e historial; una publicación conocida entra por vigencia y una desconocida requiere seguimiento técnico, no una pregunta bloqueante al usuario. La tabla de pendientes distingue estimados de nómina, comparación de prestaciones y cierre integral aún no implementado.
+
 ## Sistema de Control de Asistencia, Horas Extras y Liquidación
 
 **Versión:** 1.0  
 **Fecha:** 24 de noviembre de 2026  
 **Producto:** SaaS multi-tenant marca blanca  
-**Cliente piloto:** Empresa de ingeniería civil y ambiental (2 sedes, ~32 empleados de planta + 78 profesionales)  
+**Cliente piloto:** Empresa de ingeniería civil y ambiental (3 sedes (una oficina de operación, la oficina de gerencia, oficina de gh todas 3 separadas geográficamente a pocos metros de distancia), ~40 empleados de planta + 78 profesionales)  
 **Normativa base:** Código Sustantivo del Trabajo (CST), Ley 2101 de 2021, Ley 2466 de 2025
 
 > **Instrucción para cualquier agente de código:** Lee este documento completo y devuelve un resumen de lo que entendiste y tus dudas antes de escribir una línea de código.
@@ -18,17 +20,16 @@
 
 La empresa maneja contratos, horas trabajadas y liquidaciones en múltiples archivos Excel con errores graves:
 
-- La ARL siempre se calcula al nivel mínimo sin importar el riesgo real de cada persona.
 - Las horas extras se ingresan a mano sin ningún registro de quién las autorizó.
 - El cálculo del pago neto al empleado está equivocado.
 - Cada vez que alguien sale de la empresa la liquidación se hace manualmente desde cero.
 - No hay control real de quién llegó, a qué hora ni desde dónde.
-- El divisor de hora está desactualizado (usan 220 cuando debería ser 210 desde julio 2026).
-- Faltan 2 recargos legales en los cálculos: recargo nocturno ordinario (35%) y dominical/festivo ordinario (90%).
+- El divisor de hora puede estar desactualizado o como se hace manual se hace insostenible en ocasiones.
+- se debe revisar con minusiosidad los recargos de cada cambio de ley y de ciclo del gobierno de colombia.
 
 ### 1.2 Lo que se construye
 
-Una aplicación web y móvil donde cada empleado registra su jornada desde el celular con cuatro botones simples. El sistema calcula automáticamente las horas trabajadas y las extras según la normativa colombiana vigente, acumula todo durante el contrato, y cuando este termina genera el borrador de liquidación para que GH lo revise y apruebe. Todo queda registrado de forma permanente y nadie puede borrar ni modificar el historial.
+Una aplicación web y que sea de fácil uso móvil (o si es posible apk nativa sin muchas modificaciones) donde cada empleado registra su jornada desde el celular con cuatro botones simples. El sistema calcula automáticamente las horas trabajadas y las extras según las políticas, reglas y normas de la empresa acumula todo durante el contrato, y cuando este termina genera el borrador de liquidación para que GH lo revise y apruebe. Todo queda registrado de forma permanente y nadie puede borrar ni modificar el historial, pero si se puede descarga constantemente los excel para hacer alguna revisión manual que no debería pasar pero en gh les gusta.
 
 ### 1.3 Visión de negocio
 
@@ -41,7 +42,7 @@ Este sistema se vende a otras empresas como un producto SaaS bajo su propia marc
 ### 2.1 Super Admin — el dueño del SaaS
 
 - Ve todo, de todas las empresas.
-- Carga y actualiza la normativa laboral colombiana (tarifas, recargos, festivos, jornadas).
+- Carga y actualiza la normativa laboral colombiana (tarifas, recargos, festivos, jornadas), pero debería hacerse automáticamente con algún scraping en la normativa colombiana.
 - Ve el log completo e inmutable de todo lo que ha pasado.
 - Es el único que puede configurar aspectos globales.
 - Es el único que ve el análisis de novedades de los Excel importados.
@@ -92,15 +93,15 @@ El GPS. Solo aparece el mensaje "Marcación registrada". Las validaciones de ubi
 
 ### 3.3 Sin internet
 
-La app guarda la marcación en el celular y la sincroniza al reconectarse. Queda marcada como "pendiente de revisión" porque la hora del celular no es confiable. GH decide si acepta o rechaza. Se muestra la diferencia entre la hora del celular y la hora de sincronización como dato para GH.
+La app guarda la marcación en el celular y la sincroniza al reconectarse. Queda marcada como "pendiente de revisión" porque la hora del celular no es confiable. GH decide si acepta o rechaza, pero siempre y cuando haya alguna gran diferencia respecto a lo normal estadísticamente de la empresa. Se muestra la diferencia entre la hora del celular y la hora de sincronización como dato para GH.
 
 ### 3.4 Marcación olvidada
 
-Si se le olvidó marcar ayer, puede hacerlo desde la app con una justificación obligatoria. Queda marcada como "extemporánea" y GH la revisa.
+Si se le olvidó marcar ayer, puede hacerlo desde la app con una justificación obligatoria. Queda marcada como "extemporánea" y GH la revisa, aunque no debería passar nunca.
 
 ### 3.5 Con permiso ese día
 
-- Si el permiso es de día completo, los botones no están disponibles.
+- Si el permiso es de día completo, los botones no están disponibles, a no ser que haya pedido permiso y se necesito urgente trabajar, entonces luego de aprobación por gerencia o gh se habilita.
 - Si es de horas, solo se muestran los botones que correspondan al estado del día.
 
 ### 3.6 Protección contra doble toque
@@ -113,7 +114,7 @@ El botón se deshabilita tras tocarlo y muestra confirmación visual. Si de toda
 
 ### 4.1 Horario base
 
-El horario viene del contrato. El horario por defecto es lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 16:00, pero se puede cambiar en la configuración de cada contrato. Los cambios de horario tienen fecha de vigencia para no alterar el pasado.
+El horario viene del contrato. El horario por defecto es lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 16:00, pero se puede cambiar en la configuración de cada contrato. Los cambios de horario tienen fecha de vigencia para no alterar el pasado, además se puede hacer cambios regularmente y previamente informado con el equipo, es mas se me ocurre que ellos firmen virtualmente cada cambio de horario grupal o particular
 
 ### 4.2 Hora del servidor
 
@@ -731,3 +732,7 @@ Antes de salir a producción, el abogado debe validar:
 8. Los datos de cada empresa están completamente separados de las demás.
 9. El empleado nunca ve el GPS ni los datos de auditoría.
 10. Todo proceso completo del empleado toma menos de 30 segundos; todo proceso del gerente menos de 5 minutos.
+
+## Continuación de implementación: revisión técnica y conciliación
+
+El recorrido autorizado conserva las reglas de facilidad de uso. Las referencias únicas de comprobantes evitan duplicados; la relación pago/liquidación se valida por persona y empresa. El saldo por versión es una comparación, no una nueva obligación; un dato sin comprobar permanece pendiente. La importación debe detectar cambios del expediente desde la previsualización y conservar el antes/después al reemplazar horas. Las revisiones contractuales no pueden reactivar fechas retiradas y los cambios salariales alimentan los cálculos desde su vigencia. Estado y pruebas en [Horas y liquidaciones como centro](HORAS-Y-LIQUIDACIONES-CENTRO.md).
