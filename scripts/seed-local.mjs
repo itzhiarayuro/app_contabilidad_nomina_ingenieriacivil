@@ -10,6 +10,10 @@ const db = getFirestore(app)
 const auth = getAuth(app)
 const accesses = []
 for (const company of ['alpha', 'beta']) {
+  const tenantRef = db.doc(`tenants/${company}`)
+  if (!(await tenantRef.get()).exists) {
+    await tenantRef.set({ id: company, name: company === 'alpha' ? 'Empresa Piloto Alpha' : 'Empresa Beta', slug: company, status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+  }
   if (company === 'alpha') await ensureCompanyFixture(db, company)
   for (const role of ['Empleado', 'Supervisor', 'GH', 'Gerencia', 'Superadministrador', 'Abogado']) {
     const label = `${role.toLowerCase()}-${company}`
@@ -26,6 +30,9 @@ for (const company of ['alpha', 'beta']) {
     const ref = db.doc(`tenants/${company}/members/${user.uid}`)
     if (!(await ref.get()).exists) await ref.set({ uid: user.uid, companyId: company, role, label: email, status: 'active' })
     if (!(await ref.get()).data()?.label) await ref.set({ label: email }, { merge: true })
+    if (company === 'alpha' && role === 'Superadministrador') {
+      await db.doc(`platformAdmins/${user.uid}`).set({ uid: user.uid, email, active: true, updatedAt: new Date().toISOString() }, { merge: true })
+    }
     // Legacy supervisor fixtures remain for regression tests, outside the initial MVP spaces.
     if (role !== 'Supervisor') console.log(`${company} ${role}: ${email} / clave efímera: ${password}`)
     if (role !== 'Supervisor') accesses.push({ companyId: company, role, email, password })

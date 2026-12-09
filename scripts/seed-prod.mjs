@@ -25,6 +25,9 @@ for (let offset = 0; offset < snapshot.records.length; offset += 400) {
 }
 
 await ensureCompanyFixture(db, 'alpha')
+if (!(await db.doc('tenants/alpha').get()).exists) {
+  await db.doc('tenants/alpha').set({ id: 'alpha', name: 'Empresa Piloto Alpha', slug: 'alpha', status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+}
 
 const superAdminEmail = (process.env.SUPERADMIN_EMAIL || 'mekanalisis@gmail.com').trim().toLowerCase()
 await db.doc(`tenants/alpha/emailBindings/${superAdminEmail}`).set({
@@ -32,6 +35,7 @@ await db.doc(`tenants/alpha/emailBindings/${superAdminEmail}`).set({
   companyId: 'alpha',
   role: 'Superadministrador',
   label: superAdminEmail,
+  isPlatformAdmin: true,
   status: 'active',
 }, { merge: true })
 

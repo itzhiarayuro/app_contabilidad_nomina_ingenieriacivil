@@ -1,5 +1,78 @@
 # Contrato de tarea: SRS para revisión de Gerencia
 
+## Fase 4 — Campos personalizables por empresa (`customFields`) (8 de diciembre de 2026)
+
+**Rama:** `feature/saas-fase-1-tenants`. **Fronteras públicas:** `shared/custom-fields.mjs`, comando `customFields` en `server/commands.mjs`, validación/lectura en `server/payroll-workspace.mjs`, y renderizado dinámico en `apps/web/src/PayrollWorkspace.tsx` + `apps/web/src/CustomFieldsConfig.tsx`.
+
+### Resultado observable
+
+Cada empresa puede definir campos personalizados (`text`, `number`, `date`, `select`) para **Personas**, **Contratos**, **Sedes** y **Proyectos**. Los valores se validan en servidor, se almacenan bajo `customFields` en Firestore y se renderizan dinámicamente en formularios y tablas sin alterar ni acoplar el motor determinista de horas y liquidaciones (`shared/calculation.mjs`, `shared/payroll.mjs`, `shared/rules.mjs`).
+
+### Criterios de aceptación
+
+1. **Definición de esquema por empresa:** `tenants/{companyId}/settings/customFields` almacena las definiciones por entidad (`people`, `contracts`, `sites`, `projects`) mediante el comando `customFields` (`Gerencia` y `Superadministrador`), validando `key`, `label`, `type` (`text|number|date|select`), `options` y `required`.
+2. **Validación y persistencia aislada:** `payrollSave` (`person`, `contract`, `catalog` para `sites`/`projects`) y `upsertPerson`/`upsertContract`/`upsertSite`/`upsertProject` validan y sanitizan `record.customFields` según la definición de esa empresa; `payrollRead` retorna `customFields` en `WorkspaceData`.
+3. **Motor determinista intacto:** ninguna fórmula de horas, extras, recargos ni liquidaciones lee ni modifica su resultado por la presencia de `customFields`.
+4. **UI dinámica:** `Configuración → Campos` permite gestionar las definiciones; los formularios y tablas de Personas, Contratos, Sedes y Proyectos renderizan dinámicamente cada campo y sus valores.
+5. **TDD:** `tests/custom-fields.test.mjs` y `apps/web/src/CustomFields.test.tsx` fallan antes de implementar y pasan luego junto con `npm run test:factory`.
+
+---
+
+## Fase 3 — Marca blanca inmersiva antes y después del login (8 de diciembre de 2026)
+
+**Rama:** `feature/saas-fase-1-tenants`. **Fronteras públicas:** `settings/brand` en `firestore.rules`, comando `brand` en `server/commands.mjs`, endpoint público `GET /api/brand` (`server/api-handler.mjs`) y experiencia de marca en `apps/web/src/App.tsx`, `apps/web/src/localIdentity.ts` y `apps/web/src/PayrollWorkspace.tsx`.
+
+### Resultado observable
+
+Cada empresa presenta su identidad visual (logo/imagen, nombre, iniciales, colores primario y de acento, subtítulo y textos de bienvenida) **desde la pantalla de login** y a lo largo de toda la sesión, resolviendo automáticamente la empresa por parámetro `?empresa=<slug>` o dominio configurado (`customDomain`), sin exponer ningún dato laboral antes de autenticarse.
+
+### Criterios de aceptación
+
+1. **Lectura pública segura de `settings/brand`:** `firestore.rules` permite `get` público únicamente en `tenants/{companyId}/settings/brand` (nunca `list` ni otras colecciones); `GET /api/brand?empresa=<slug>&domain=<host>` resuelve la marca pública por slug o dominio personalizado.
+2. **Validación en servidor (`brand`):** `server/commands.mjs` valida `name`, `primary`, `accent`, `logoUrl` (`https://...` o `data:image/*` ≤ 200 KB), `welcomeTitle`, `welcomeSubtitle`, `tagline` y `customDomain`.
+3. **UI inmersiva:** `App.tsx` lee `?empresa=<slug>` o `window.location.hostname`, prellena el campo `Empresa`, carga y aplica marca blanca (colores CSS `--brand`/`--accent`, logo, nombre y textos de bienvenida) antes del login y la actualiza en vivo al cambiar de empresa o guardar cambios en `Configuración → Marca`.
+4. **TDD:** `tests/brand.test.mjs` y `apps/web/src/App.test.tsx` fallan antes de implementar y pasan luego junto con `tests/security.test.mjs`.
+
+---
+
+## Fase 2 — Onboarding autoservicio para clientes nuevos (8 de diciembre de 2026)
+
+**Rama:** `feature/saas-fase-1-tenants`. **Fronteras públicas:** `POST /api/onboard` (`server/onboarding.mjs` + `server/api-handler.mjs`) y flujo de registro en `apps/web/src/App.tsx` / `apps/web/src/localIdentity.ts`.
+
+### Resultado observable
+
+Un cliente nuevo puede registrar su empresa desde la pantalla de acceso sin intervención manual del Superadministrador: crea su cuenta (o usa una existente autenticada), define el nombre y código único (`slug`) de su empresa, queda automáticamente como `Gerencia` de ese espacio (aislado de otros tenants y sin permisos de `platformAdmins`), y recibe su código y enlace directo compartible (`?empresa=<slug>`).
+
+### Criterios de aceptación
+
+1. **Endpoint `/api/onboard`:** exige ID token válido de Firebase Auth, valida `companyId` (`^[a-z0-9-]{2,40}$`, rechazando slugs reservados o ya existentes con documentos o subcolecciones), crea `tenants/{companyId}`, `settings/brand`, `employers/principal` y `members/{uid}` con rol `Gerencia` (nunca `platformAdmins` ni `Superadministrador`), y registra `platformAudit`.
+2. **UI de registro autoservicio:** `App.tsx` ofrece alternar a «Crear espacio para mi empresa», sugiere el slug desde el nombre, ejecuta el registro y muestra el código generado, enlace `?empresa=<slug>` y acceso inmediato al espacio como `Gerencia`.
+3. **TDD:** `tests/onboarding.test.mjs` y `apps/web/src/App.test.tsx` fallan antes de implementar y pasan luego sin romper la suite existente.
+
+---
+
+## Fase 1 — SaaS multiempresa: Gestión de empresas (Superadmin) y migración de `alpha` (8 de diciembre de 2026)
+
+**Rama:** `feature/saas-fase-1-tenants`. **Fronteras públicas:** API de plataforma (`/api/platform` vía `server/tenants.mjs` y `server/api-handler.mjs`), reglas de Firestore (`firestore.rules`), semillas (`seed-local.mjs`, `seed-prod.mjs`) y módulo exclusivo `Empresas SaaS` (`TenantAdmin.tsx` en `PayrollWorkspace.tsx` / `App.tsx`).
+
+### Resultado observable
+
+El Superadministrador de plataforma (`platformAdmins/{uid}`) puede listar todas las empresas (`tenants`), crear empresas nuevas, editar/renombrar empresas existentes, cambiar de empresa activa sin perder sesión, previsualizar y ejecutar de forma segura la migración (`copy` o `move`) de los datos existentes de `alpha` hacia una empresa nueva o existente, y eliminar empresas con confirmación explícita, sin que perfiles ordinarios (`Empleado`, `GH`, `Gerencia`, `Abogado` o `Superadministrador` sin `platformAdmins`) puedan acceder a estas operaciones.
+
+### Criterios de aceptación
+
+1. **Autorización de plataforma:** `listTenants`, `createTenant`, `updateTenant`, `deleteTenant`, `previewTenantMigration` y `migrateTenant` rechazan cualquier actor que no tenga `platformAdmins/{uid}.active === true`, manteniendo `allow read, write: if false` en `tenants/{companyId}` y `platformAudit/{id}` en `firestore.rules`.
+2. **CRUD de empresas (`tenants`):** `listTenants` descubre tanto documentos `tenants/{id}` como subcolecciones heredadas sin documento padre (`alpha`, `beta`); `createTenant` valida ID/slug (`^[a-z0-9-]{2,40}$`), crea `tenants/{id}`, `settings/brand` y membresía del creador; `updateTenant` actualiza `name`, `slug`, `status`, `notes` y opcionalmente sincroniza `settings/brand.value.name`; `deleteTenant` exige confirmación exacta del `companyId` y motivo, impide borrar la empresa de sesión activa y elimina recursivamente subcolecciones anidadas.
+3. **Migración segura de `alpha`:** `previewTenantMigration` retorna conteos por subcolección (incluidas subcolecciones anidadas como `importBatches/*/rows` e `importFiles/*/chunks`) y colisiones en destino; `migrateTenant` soporta `mode: 'copy'` y `mode: 'move'` con estrategia de conflictos (`fail` por defecto si hay colisiones, `skip` u `overwrite`), reescribe `companyId` en cada documento migrado (incluidos `members` y `emailBindings`), verifica conteos antes de limpiar origen en `move`, garantiza idempotencia por `eventId` y registra `platformAudit/{eventId}`.
+4. **UI exclusiva y cambio de contexto:** Solo usuarios con `isPlatformAdmin === true` ven `Empresas SaaS`; la UI exige previsualizar antes de migrar y escribir el ID para eliminar, y permite cambiar a una empresa destino sin reloguear.
+5. **TDD y verificación:** Las pruebas (`tests/tenants.test.mjs`, `apps/web/src/TenantAdmin.test.tsx`, `apps/web/src/App.test.tsx`) fallan antes de implementar el código de producción y pasan luego junto con `npm run test:factory`.
+
+### Fuera de alcance (fases siguientes)
+
+Onboarding autoservicio (Fase 2), marca blanca previa al login / `?empresa=` (Fase 3) y campos personalizados `customFields` (Fase 4).
+
+---
+
 ## Despliegue a producción en Firebase (`appgheasy.firebaseapp.com`) y vinculación por correo (7 de diciembre de 2026)
 
 **Rama:** `feature/entrega-local-reglas-auditoria`. **Proyecto Firebase:** `appgheasy` (`https://appgheasy.firebaseapp.com`). **Repositorio:** `https://github.com/itzhiarayuro/app_contabilidad_nomina_ingenieriacivil`.
