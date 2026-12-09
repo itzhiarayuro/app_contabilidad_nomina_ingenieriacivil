@@ -1,5 +1,13 @@
 # Wiki del sistema de asistencia y costos laborales
 
+**SaaS Multiempresa (Fase 4, 2026-12-08):** [campos personalizables por empresa (`customFields`)](SAAS-MULTIEMPRESA-FASE-4.md). Permite definir campos `text`, `number`, `date` y `select` en Personas, Contratos, Sedes y Proyectos con validación en servidor y renderizado dinámico sin alterar el motor determinista.
+
+**SaaS Multiempresa (Fase 3, 2026-12-08):** [marca blanca inmersiva pre y post login](SAAS-MULTIEMPRESA-FASE-3.md). Habilita lectura pública acotada de `settings/brand`, resolución por `?empresa=` o `customDomain`, y personalización de logo, colores y textos de bienvenida.
+
+**SaaS Multiempresa (Fase 2, 2026-12-08):** [onboarding autoservicio para clientes nuevos](SAAS-MULTIEMPRESA-FASE-2.md). Habilita `POST /api/onboard` y registro directo en UI creando el espacio con rol `Gerencia` y enlace `?empresa=<slug>`.
+
+**SaaS Multiempresa (Fase 1, 2026-12-08):** [gestión de empresas (Superadmin) y migración de `alpha`](SAAS-MULTIEMPRESA-FASE-1.md). Separa `platformAdmins/{uid}` de los roles por tenant, formaliza `tenants/{companyId}` y agrega `/api/platform` con migración segura (`copy`/`move`) y auditoría en `platformAudit`.
+
 **Cierre de brechas para liquidar a Jonathan:** [cambios, ruta de uso y límites vigentes](CIERRE-BRECHAS-LIQUIDACION-2026-12-04.md). El usuario aportará salario, vigencias, novedades, soportes y almuerzos pendientes; la app conserva como pendientes los datos que faltan.
 
 **Operación vigente de GH/Gerencia:** [Horas y liquidaciones como centro](HORAS-Y-LIQUIDACIONES-CENTRO.md). Seis menús, ficha única, importación revisable, edición múltiple, comparaciones y pronóstico. Incluye límites pendientes; no equivale a cierre integral de nómina.

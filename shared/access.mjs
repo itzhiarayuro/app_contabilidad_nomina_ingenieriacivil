@@ -4,7 +4,7 @@ export const commandRoles = {
   consent: ['Empleado'], punch: ['Empleado'], absence: ['Empleado', 'GH'], correction: ['Empleado', 'Supervisor', 'GH', 'Gerencia'],
   resolve: ['Supervisor', 'GH', 'Gerencia'], reviewAbsence: ['GH'], config: ['GH', 'Gerencia'],
   extras: ['Gerencia'], payment: ['GH', 'Gerencia'], draft: ['GH'], approve: ['GH'], reverse: ['GH'],
-  import: ['GH'], confirmImport: ['GH'], brand: ['Gerencia'],
+  import: ['GH'], confirmImport: ['GH'], brand: ['Gerencia'], customFields: ['Gerencia'],
   upsertPerson: ['GH'], upsertContract: ['GH'], upsertSchedule: ['GH'],
   upsertSite: ['GH', 'Gerencia'], upsertProject: ['GH', 'Gerencia'], assignProject: ['GH', 'Gerencia'],
   archiveEntity: ['GH', 'Gerencia'], calculateRun: ['GH', 'Gerencia'], report: ['GH', 'Gerencia'],

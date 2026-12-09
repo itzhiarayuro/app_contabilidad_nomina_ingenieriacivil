@@ -75,6 +75,9 @@ export async function claimMembershipByEmail(db, companyId, user, clock = () => 
     if (binding.allowedCommands) memberData.allowedCommands = binding.allowedCommands
 
     tx.set(memberRef, memberData)
+    if (binding.isPlatformAdmin === true) {
+      tx.set(db.doc(`platformAdmins/${uid}`), { uid, email, active: true, createdAt: now, updatedAt: now }, { merge: true })
+    }
     for (const ref of refsToRelink) {
       tx.update(ref, { ownerUid: uid })
     }

@@ -11,6 +11,8 @@ import { payrollCommand } from './payroll-workspace.mjs'
 import { parseUpload, previewRows, identityKey } from './payroll-import.mjs'
 import { colombianHolidays } from '../shared/pilot-recalculation.mjs'
 import { handleApiRequest } from './api-handler.mjs'
+import { validateBrandValue } from './brand.mjs'
+import { validateCustomFieldsSchema } from '../shared/custom-fields.mjs'
 
 const idPattern = /^[a-zA-Z0-9-]{1,100}$/
 const requireText = (value, label) => {
@@ -317,14 +319,16 @@ export async function runCommand(db, clock, actor, command, payload) {
       tx.update(doc(db, company, 'anomalies', payload.targetId), { state: payload.outcome })
     } else if (command === 'brand') {
       if (!idPattern.test(payload.key ?? '') || typeof payload.value !== 'object' || !payload.value) throw new Error('Configuración inválida')
-      if (command === 'brand') {
-        if (payload.key !== 'brand') throw new Error('Clave de marca inválida')
-        requireText(payload.value.name, 'Nombre de marca')
-        for (const key of ['primary', 'accent']) if (payload.value[key] && !/^#[0-9a-f]{6}$/i.test(payload.value[key])) throw new Error('Color inválido')
-      }
+      if (payload.key !== 'brand') throw new Error('Clave de marca inválida')
+      validateBrandValue(payload.value)
       result = { id: payload.eventId, key: payload.key, value: payload.value, validFrom: payload.validFrom ?? now, actorUid: actor.uid }
       tx.create(doc(db, company, 'versions', result.id), { ...result, companyId: company })
       tx.set(doc(db, company, 'settings', payload.key), { companyId: company, versionId: result.id, value: payload.value })
+    } else if (command === 'customFields') {
+      const normalized = validateCustomFieldsSchema(payload.value)
+      result = { id: payload.eventId, key: 'customFields', value: normalized, validFrom: now, actorUid: actor.uid }
+      tx.create(doc(db, company, 'versions', result.id), { ...result, companyId: company })
+      tx.set(doc(db, company, 'settings', 'customFields'), { companyId: company, versionId: result.id, value: normalized, updatedAt: now })
     } else if (command === 'calculateRun') {
       if (!idPattern.test(payload.contractId ?? '')) throw new Error('Contrato inválido')
       await unlocked(tx, db, company, payload.contractId)
@@ -461,7 +465,7 @@ export function startLocalServer(port = 8787, clock = () => new Date().toISOStri
     const origin = request.headers.origin
     response.setHeader('Access-Control-Allow-Origin', ['http://localhost:5173', 'http://127.0.0.1:5173'].includes(origin) ? origin : 'http://localhost:5173')
     response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
-    response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     if (request.method === 'OPTIONS') { response.writeHead(204).end(); return }
     try {
       const chunks = []

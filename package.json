@@ -20,7 +20,7 @@
     "emulators": "node scripts/firebase-local.cjs emulators:start --only auth,firestore --project demo-identity-corte-02",
     "server:local": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node server/start.mjs",
     "seed:local": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/seed-local.mjs",
-    "test:security": "node scripts/firebase-local.cjs emulators:exec --only auth,firestore --project demo-identity-corte-02 \"node --test tests/seed.test.mjs && node --test tests/security.test.mjs tests/commands.test.mjs tests/mvp.test.mjs tests/e2e-http.test.mjs tests/delivery.test.mjs tests/delivery-security.test.mjs tests/payroll-workspace.test.mjs\"",
+    "test:security": "node scripts/firebase-local.cjs emulators:exec --only auth,firestore --project demo-identity-corte-02 \"node --test tests/seed.test.mjs && node --test tests/security.test.mjs tests/commands.test.mjs tests/mvp.test.mjs tests/e2e-http.test.mjs tests/delivery.test.mjs tests/delivery-security.test.mjs tests/payroll-workspace.test.mjs tests/tenants.test.mjs tests/claim.test.mjs tests/onboarding.test.mjs tests/brand.test.mjs tests/custom-fields.test.mjs\"",
     "test:factory": "npm run lint && npm run typecheck && npm run test:unit && npm run test:security && npm run build && npm run test:smoke && npm audit --omit=dev && git diff --check"
   },
   "devDependencies": {

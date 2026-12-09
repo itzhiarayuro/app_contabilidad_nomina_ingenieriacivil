@@ -1,6 +1,7 @@
 import type { Pilot } from './PilotCase'
+import type { CustomFieldsSchema } from '../../../shared/custom-fields.mjs'
 export type Item = { id: string; [key: string]: unknown }
-export type WorkspaceData = { companyId: string; people: Item[]; contracts: Item[]; cases: Pilot[]; history: Item[]; templates: Item[]; forecast: Item[]; settlements: Item[]; novelties: Item[]; anomalies: Item[]; decisions: Item[]; payments: Item[]; documents: Item[]; payrollEntries: Item[]; projects: Item[]; sites: Item[]; employers: Item[]; importBatches: Item[]; monitor: Item | null }
+export type WorkspaceData = { companyId: string; people: Item[]; contracts: Item[]; cases: Pilot[]; history: Item[]; templates: Item[]; forecast: Item[]; settlements: Item[]; novelties: Item[]; anomalies: Item[]; decisions: Item[]; payments: Item[]; documents: Item[]; payrollEntries: Item[]; projects: Item[]; sites: Item[]; employers: Item[]; importBatches: Item[]; monitor: Item | null; customFields?: CustomFieldsSchema }
 export type Command = (name: string, payload: Record<string, unknown>) => Promise<unknown>
 export type Save = (action: string, payload: Record<string, unknown>) => Promise<boolean>
 export const text = (value: unknown) => value === undefined || value === null ? '' : String(value)

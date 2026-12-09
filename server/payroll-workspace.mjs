@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { recalculateDays, payrollForecast, settlementComparison, comprehensiveSettlement, deriveSettlementFromLedger, reconcileSettlementReceipts, priceWorkDays, toMinutes } from '../shared/payroll.mjs'
 import { identityKey } from './payroll-import.mjs'
+import { emptyCustomFields, sanitizeCustomFieldValues } from '../shared/custom-fields.mjs'
 
 const areas = ['people', 'contracts', 'pilotCases', 'anomalies', 'decisions', 'payments', 'settlements', 'payrollEntries', 'payrollHistory', 'scheduleTemplates', 'projects', 'sites', 'employers', 'documents', 'importBatches', 'settings', 'compensation', 'novelties']
 const requireText = (value, name) => { if (typeof value !== 'string' || !value.trim() || value.length > 500) throw new Error(`${name} obligatorio`) }
@@ -97,6 +98,7 @@ export async function payrollCommand({ tx, db, actor, membership, payload, comma
       return { ...c, personId: personId ?? c.personId ?? null, days, valuation: moneyAllowed ? priceWorkDays(days, salaries, { policies }) : null, revision: c.revision ?? 0, ...(jonathanComparison ? { jonathanComparison } : {}) }
     })
     const settings = data.settings.find(row => row.id === 'normativeMonitor') ?? null
+    const customFields = data.settings.find(row => row.id === 'customFields')?.value ?? emptyCustomFields()
     data.settlements = data.settlements.map(s => {
       const receipts = data.payrollEntries.filter(e => e.kind === 'settlementPayment' && e.settlementId === s.id && e.personId === s.personId)
       return { ...s, reconciliation: reconcileSettlementReceipts(settlementLines(s), receipts) }
@@ -113,7 +115,7 @@ export async function payrollCommand({ tx, db, actor, membership, payload, comma
       forecast.push(...payrollForecast({ people: foreignPeople, contracts: forecastContracts(await list(tx, db, tenant.id, 'contracts'), comp, foreignPeople), entries: await list(tx, db, tenant.id, 'payrollEntries'), start: payload.start ?? now.slice(0, 10), companyId: tenant.id }))
       authorizedCompanies.push(tenant.id)
     }
-    return { ...data, people, contracts: latest(data.contracts), cases, history: data.payrollHistory, templates: defaultSchedules.map(template => { const saved = latest(data.scheduleTemplates).find(row => row.entityId === template.id); return saved ? { ...saved, week: JSON.parse(saved.weekJson), exceptions: JSON.parse(saved.exceptionsJson) } : template }), forecast, authorizedCompanies, monitor: settings, companyId: company }
+    return { ...data, people, contracts: latest(data.contracts), cases, history: data.payrollHistory, templates: defaultSchedules.map(template => { const saved = latest(data.scheduleTemplates).find(row => row.entityId === template.id); return saved ? { ...saved, week: JSON.parse(saved.weekJson), exceptions: JSON.parse(saved.exceptionsJson) } : template }), forecast, authorizedCompanies, monitor: settings, customFields, companyId: company }
   }
   const action = payload.action
   const allowedArea = { person: 'people', contract: 'contracts', correctHours: 'pilotCases', template: 'schedules', settlement: 'settlements', review: 'settlements', closeSettlement: 'settlements', entry: 'payments', novelty: 'settlements', document: 'contracts', resolve: 'anomalies', catalog: payload.area === 'employers' ? 'people' : payload.area }[action]
@@ -130,7 +132,10 @@ export async function payrollCommand({ tx, db, actor, membership, payload, comma
     if ((previous.data()?.revision ?? 0) !== (payload.expectedRevision ?? 0)) throw new Error('El registro cambió')
     const siblings = await list(tx, db, company, payload.area)
     if (siblings.some(row => row.id !== id && identityKey(row.label) === identityKey(payload.record.label))) throw new Error('Ya existe un registro con ese nombre')
-    const result = { id, companyId: company, label: payload.record.label, description: String(payload.record.description ?? '').slice(0, 500), revision: (previous.data()?.revision ?? 0) + 1, createdAt: now }
+    const cfSnap = await tx.get(ref(db, company, 'settings', 'customFields'))
+    const cfDefs = cfSnap.exists ? cfSnap.data().value?.[payload.area] ?? [] : []
+    const customFields = sanitizeCustomFieldValues(cfDefs, payload.record.customFields)
+    const result = { id, companyId: company, label: payload.record.label, description: String(payload.record.description ?? '').slice(0, 500), ...(Object.keys(customFields).length ? { customFields } : {}), revision: (previous.data()?.revision ?? 0) + 1, createdAt: now }
     tx.set(target, result)
     history({ before: previous.data() ?? null, after: result })
     return result
@@ -172,7 +177,10 @@ export async function payrollCommand({ tx, db, actor, membership, payload, comma
       if (existing.some(p => (p.entityId ?? p.id) !== entityId && identityKey(p.document) === identityKey(input.document) && identityKey(p.employer) === identityKey(input.employer))) throw new Error('Ya existe este documento en esa empresa')
     }
     if (input.salaryCoversRestOrdinary !== undefined && typeof input.salaryCoversRestOrdinary !== 'boolean') throw new Error('Indicador de salario dominical inválido')
-    const result = clean({ ...previous, ...Object.fromEntries(['label', 'document', 'employer', 'validFrom', 'validTo', 'ownerUid', 'project', 'site', 'scheduleTemplateId', 'scheduleValidFrom', 'personId', 'mode', 'salaryCoversRestOrdinary', ...(action === 'contract' ? numericFields : [])].filter(k => input[k] !== undefined).map(k => [k, input[k]])), id: payload.eventId, entityId, ownerUid: input.ownerUid ?? previous?.ownerUid ?? '', revision: (previous?.revision ?? 0) + 1, companyId: company, actorUid: actor.uid, createdAt: now })
+    const cfSnap = await tx.get(ref(db, company, 'settings', 'customFields'))
+    const cfDefs = cfSnap.exists ? cfSnap.data().value?.[area] ?? [] : []
+    const customFields = sanitizeCustomFieldValues(cfDefs, input.customFields ?? previous?.customFields)
+    const result = clean({ ...previous, ...Object.fromEntries(['label', 'document', 'employer', 'validFrom', 'validTo', 'ownerUid', 'project', 'site', 'scheduleTemplateId', 'scheduleValidFrom', 'personId', 'mode', 'salaryCoversRestOrdinary', ...(action === 'contract' ? numericFields : [])].filter(k => input[k] !== undefined).map(k => [k, input[k]])), ...(Object.keys(customFields).length ? { customFields } : {}), id: payload.eventId, entityId, ownerUid: input.ownerUid ?? previous?.ownerUid ?? '', revision: (previous?.revision ?? 0) + 1, companyId: company, actorUid: actor.uid, createdAt: now })
     if (action === 'person' && numericFields.some(k => input[k] !== undefined)) {
       checkArea(membership, 'compensation')
       const previousComp = (await list(tx, db, company, 'compensation')).filter(c => c.personId === entityId).sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0))[0]

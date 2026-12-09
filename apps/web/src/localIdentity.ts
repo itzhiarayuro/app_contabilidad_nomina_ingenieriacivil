@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app'
-import { initializeAuth, inMemoryPersistence, browserLocalPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import { initializeAuth, inMemoryPersistence, browserLocalPersistence, connectAuthEmulator, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth'
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore'
 
 const env = import.meta.env
@@ -25,6 +25,9 @@ if (!isCloud) {
 
 const commandUrl = env.VITE_COMMAND_URL || (isCloud ? '/api/command' : 'http://127.0.0.1:8787/command')
 const claimUrl = env.VITE_CLAIM_URL || (isCloud ? '/api/claim' : 'http://127.0.0.1:8787/claim')
+const platformUrl = env.VITE_PLATFORM_URL || (isCloud ? '/api/platform' : 'http://127.0.0.1:8787/platform')
+const onboardUrl = env.VITE_ONBOARD_URL || (isCloud ? '/api/onboard' : 'http://127.0.0.1:8787/onboard')
+const brandUrl = env.VITE_BRAND_URL || (isCloud ? '/api/brand' : 'http://127.0.0.1:8787/brand')
 
 export const isCloudEnvironment = () => isCloud
 
@@ -77,12 +80,97 @@ export async function inspectLocalIdentity(companyId: string, email: string, pas
       // Ausencia o denegación tienen el mismo resultado público.
     }
   }
+  let isPlatformAdmin = false
+  try {
+    const adminSnap = await getDoc(doc(db, 'platformAdmins', uid))
+    isPlatformAdmin = adminSnap.exists() && adminSnap.data()?.active === true
+  } catch {
+    // Solo cuentas en platformAdmins tienen lectura permitida.
+  }
   const brand = role && (!profile.allowedAreas || profile.allowedAreas.includes('settings')) ? await getDoc(doc(db, 'tenants', companyId, 'settings', 'brand')) : null
-  return { uid, role, invitation, profileName: profile.profileName, allowedAreas: profile.allowedAreas, allowedCommands: profile.allowedCommands, brand: brand?.exists() ? brand.data().value : undefined }
+  return { uid, role, invitation, isPlatformAdmin, profileName: profile.profileName, allowedAreas: profile.allowedAreas, allowedCommands: profile.allowedCommands, brand: brand?.exists() ? brand.data().value : undefined }
+}
+
+export async function switchTenantSession(companyId: string) {
+  if (!/^[a-z0-9-]{1,40}$/.test(companyId)) throw new Error('Código de empresa inválido.')
+  const user = auth.currentUser
+  if (!user) throw new Error('Inicia sesión para cambiar de empresa')
+  const { role, profile } = await readMembership(companyId, user.uid)
+  if (!role) throw new Error(`Tu cuenta no tiene membresía activa en ${companyId}`)
+  let isPlatformAdmin = false
+  try {
+    const adminSnap = await getDoc(doc(db, 'platformAdmins', user.uid))
+    isPlatformAdmin = adminSnap.exists() && adminSnap.data()?.active === true
+  } catch {
+    isPlatformAdmin = false
+  }
+  const brand = !profile.allowedAreas || profile.allowedAreas.includes('settings') ? await getDoc(doc(db, 'tenants', companyId, 'settings', 'brand')) : null
+  return { uid: user.uid, companyId, role, isPlatformAdmin, profileName: profile.profileName, allowedAreas: profile.allowedAreas, allowedCommands: profile.allowedCommands, brand: brand?.exists() ? brand.data().value : undefined }
 }
 
 export async function leaveLocalIdentity() {
   await signOut(auth)
+}
+
+export async function localPlatformCommand(command: string, payload: Record<string, unknown>) {
+  const user = auth.currentUser
+  if (!user) throw new Error(isCloud ? 'Inicia sesión para continuar' : 'Inicia sesión en Auth Emulator')
+  const response = await fetch(platformUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify({ command, payload }),
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error ?? 'Comando de plataforma rechazado')
+  return data
+}
+
+export async function registerSelfServiceCompany(input: { companyId: string; companyName: string; adminName?: string; email: string; password: string; useExistingAccount?: boolean }) {
+  const credential = input.useExistingAccount
+    ? await signInWithEmailAndPassword(auth, input.email, input.password)
+    : await createUserWithEmailAndPassword(auth, input.email, input.password)
+  const response = await fetch(onboardUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${await credential.user.getIdToken()}` },
+    body: JSON.stringify({
+      eventId: crypto.randomUUID(),
+      companyId: input.companyId,
+      companyName: input.companyName,
+      adminName: input.adminName,
+    }),
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error ?? 'No fue posible crear el espacio de empresa')
+  return {
+    session: {
+      uid: credential.user.uid,
+      role: data.role as string,
+      companyId: data.companyId as string,
+      isPlatformAdmin: false,
+      brand: data.brand,
+    },
+    shareParam: data.shareParam as string,
+  }
+}
+
+export async function loadPublicBrand(empresa?: string, domain?: string) {
+  const cleanSlug = String(empresa ?? '').trim().toLowerCase()
+  if (/^[a-z0-9-]{2,40}$/.test(cleanSlug)) {
+    try {
+      const snap = await getDoc(doc(db, 'tenants', cleanSlug, 'settings', 'brand'))
+      if (snap.exists()) {
+        return { companyId: cleanSlug, brand: snap.data().value }
+      }
+    } catch {
+      // Continúa con endpoint público si Firestore aún no responde.
+    }
+  }
+  const params = new URLSearchParams()
+  if (cleanSlug) params.set('empresa', cleanSlug)
+  if (domain) params.set('domain', domain)
+  const response = await fetch(`${brandUrl}?${params.toString()}`)
+  if (!response.ok) return { companyId: cleanSlug || null, brand: null }
+  return (await response.json()) as { companyId: string | null; brand: Record<string, string> | null }
 }
 
 export async function localCommand(command: string, payload: Record<string, unknown>) {

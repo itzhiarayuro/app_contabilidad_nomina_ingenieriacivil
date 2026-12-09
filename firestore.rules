@@ -29,6 +29,9 @@ service cloud.firestore {
       allow get: if signedIn() && request.auth.uid == uid && resource.data.active == true;
       allow list, write: if false;
     }
+    match /platformAudit/{id} {
+      allow read, write: if false;
+    }
     match /tenants/{companyId} {
       allow read, write: if false;
       match /{area}/{recordId} {
@@ -114,7 +117,8 @@ service cloud.firestore {
         allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, 'versions') && hasRole(companyId, ['GH', 'Gerencia', 'Abogado']);
       }
       match /settings/brand {
-        allow get: if hasRole(companyId, ['Empleado', 'GH', 'Gerencia', 'Abogado']) && canReadArea(companyId, 'settings');
+        allow get: if true;
+        allow list, write: if false;
       }
       match /{area}/{id} {
         allow get, list: if resource.data.companyId == companyId && canReadArea(companyId, area)

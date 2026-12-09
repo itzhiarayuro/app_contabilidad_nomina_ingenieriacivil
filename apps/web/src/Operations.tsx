@@ -8,9 +8,11 @@ import { commandRoles } from '../../../shared/access.mjs'
 
 type RecordRow = { id: string; kind?: string; state?: string; ownerUid?: string; [key: string]: unknown }
 type Props = {
-  companyId: string; role: string; uid: string
+  companyId: string; role: string; uid: string; isPlatformAdmin?: boolean
   command: (name: string, payload: Record<string, unknown>) => Promise<unknown>
   read: (area: string) => Promise<RecordRow[]>
+  platform?: (name: string, payload: Record<string, unknown>) => Promise<unknown>
+  onSwitchCompany?: (companyId: string) => Promise<void>
   allowedAreas?: string[]; allowedCommands?: string[]
   onBrandChange?: (value: { name: string; mark?: string; primary?: string; accent?: string }) => void
 }
@@ -42,8 +44,8 @@ const formFields: Record<string, { command: string; fields: [string, string, str
   Proyectos: { command: 'upsertProject', fields: [['id', 'ID proyecto'], ['label', 'Nombre proyecto'], ['percent', 'Porcentaje', 'number'], ['validFrom', 'Vigente desde', 'date']] },
 }
 
-export default function Operations({ companyId, role, uid, command, read, allowedAreas, allowedCommands, onBrandChange }: Props) {
-  if (['GH', 'Gerencia', 'Superadministrador'].includes(role)) return <PayrollWorkspace companyId={companyId} role={role} uid={uid} command={command} read={read} allowedAreas={allowedAreas} allowedCommands={allowedCommands} onBrandChange={onBrandChange} />
+export default function Operations({ companyId, role, uid, isPlatformAdmin, command, read, platform, onSwitchCompany, allowedAreas, allowedCommands, onBrandChange }: Props) {
+  if (['GH', 'Gerencia', 'Superadministrador'].includes(role)) return <PayrollWorkspace companyId={companyId} role={role} uid={uid} isPlatformAdmin={isPlatformAdmin} command={command} read={read} platform={platform} onSwitchCompany={onSwitchCompany} allowedAreas={allowedAreas} allowedCommands={allowedCommands} onBrandChange={onBrandChange} />
   return <LegacyOperations companyId={companyId} role={role} uid={uid} command={command} read={read} allowedAreas={allowedAreas} allowedCommands={allowedCommands} onBrandChange={onBrandChange} />
 }
 
