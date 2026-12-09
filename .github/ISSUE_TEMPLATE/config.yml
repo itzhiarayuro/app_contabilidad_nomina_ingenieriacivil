@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guía de ejecución local
+    url: https://github.com/itzhiarayuro/app_contabilidad_nomina_ingenieriacivil/blob/main/COMO-EJECUTAR.md
+    about: Cómo instalar, entrar y cerrar el entorno local antes de reportar un problema.
+  - name: Seguridad
+    url: https://github.com/itzhiarayuro/app_contabilidad_nomina_ingenieriacivil/blob/main/SECURITY.md
+    about: Reporta vulnerabilidades de forma privada, no en issues públicos.
